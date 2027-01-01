@@ -227,6 +227,16 @@
   let grabbedMesh = null;
   let standingMesh = null;
 
+  // 巨像に乗った時の主人公ズーム管理
+  const COLOSSUS_ZOOM_RADIUS = 8.5;
+  let wasOnColossus = false;
+  let autoZoomTargetRadius = null;
+  let savedGroundCamRadius = 22;
+
+  renderer.domElement.addEventListener('wheel', () => {
+    autoZoomTargetRadius = null;
+  }, { passive: true });
+
   let stabTimer = 0;
   const STAB_DURATION = 0.45;
   const bossMaxHp = 150; // 弱点3か所 × 各50（2回刺すと次の弱点へ移行）
@@ -347,6 +357,8 @@
     detachToWorld();
     velocity.set(0, 0, 0);
     isGrounded = true;
+    wasOnColossus = false;
+    autoZoomTargetRadius = null;
     bossHp = bossMaxHp;
     activeWeakIndex = 0;
     bossDefeated = false;
@@ -827,14 +839,41 @@
       resolveColossusCollisions(null);
     }
 
-    // カメラターゲット追従
+    // カメラターゲット追従＆巨像搭乗時の主人公ズーム
     playerGroup.getWorldPosition(worldPlayerPos);
     controls.target.copy(worldPlayerPos).add(new THREE.Vector3(0, 1.2, 0));
 
-    if (camRotX !== 0 || camRotY !== 0 || camZoom !== 0) {
-      camOffset.copy(camera.position).sub(controls.target);
-      camSpherical.setFromVector3(camOffset);
+    const attachedMesh = isGrabbing ? grabbedMesh : standingMesh;
+    const isOnColossus = Boolean(attachedMesh && !attachedMesh.userData.isPillar);
+    const isBackToOverview = (!isOnColossus && ((isGrounded && !standingMesh && !isGrabbing) || (attachedMesh && attachedMesh.userData.isPillar)));
 
+    camOffset.copy(camera.position).sub(controls.target);
+    camSpherical.setFromVector3(camOffset);
+
+    if (isOnColossus && !wasOnColossus) {
+      savedGroundCamRadius = THREE.MathUtils.clamp(camSpherical.radius, 14, 48);
+      autoZoomTargetRadius = COLOSSUS_ZOOM_RADIUS;
+      wasOnColossus = true;
+    } else if (wasOnColossus && isBackToOverview) {
+      autoZoomTargetRadius = savedGroundCamRadius;
+      wasOnColossus = false;
+    }
+
+    if (camZoom !== 0) {
+      autoZoomTargetRadius = null;
+    }
+
+    let cameraAdjusted = false;
+    if (autoZoomTargetRadius !== null) {
+      camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, autoZoomTargetRadius, Math.min(1, delta * 4.5));
+      if (Math.abs(camSpherical.radius - autoZoomTargetRadius) < 0.15) {
+        camSpherical.radius = autoZoomTargetRadius;
+        autoZoomTargetRadius = null;
+      }
+      cameraAdjusted = true;
+    }
+
+    if (camRotX !== 0 || camRotY !== 0 || camZoom !== 0) {
       const camRotateSpeed = 2.2 * delta;
       camSpherical.theta -= camRotX * camRotateSpeed;
       camSpherical.phi = THREE.MathUtils.clamp(
@@ -847,7 +886,10 @@
         controls.minDistance,
         controls.maxDistance
       );
+      cameraAdjusted = true;
+    }
 
+    if (cameraAdjusted) {
       camOffset.setFromSpherical(camSpherical);
       camera.position.copy(controls.target).add(camOffset);
     }
