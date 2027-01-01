@@ -156,19 +156,19 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
         headPivot.rotation.x = THREE.MathUtils.lerp(headPivot.rotation.x, 0.4, delta * 1.2);
       } else if (shakeOffTimer > 0) {
         shakeOffTimer = Math.max(0, shakeOffTimer - delta);
-        const buck = Math.sin(time * 22);
-        const twist = Math.cos(time * 18);
+        const buck = Math.sin(time * 14);
+        const twist = Math.cos(time * 11);
 
-        bodyPivot.rotation.x = buck * 0.42;
-        bodyPivot.rotation.z = twist * 0.36;
-        bodyPivot.position.y = 8.2 + Math.abs(buck) * 2.2;
-        headPivot.rotation.y = twist * 0.5;
-        tailPivot.rotation.y = -twist * 0.6;
+        bodyPivot.rotation.x = buck * 0.28;
+        bodyPivot.rotation.z = twist * 0.24;
+        bodyPivot.position.y = 8.2 + Math.abs(buck) * 1.2;
+        headPivot.rotation.y = twist * 0.35;
+        tailPivot.rotation.y = -twist * 0.4;
 
-        frontLeftLeg.rotation.x = -0.6 + buck * 0.5;
-        frontRightLeg.rotation.x = -0.6 + buck * 0.5;
-        backLeftLeg.rotation.x = 0.5 - buck * 0.5;
-        backRightLeg.rotation.x = 0.5 - buck * 0.5;
+        frontLeftLeg.rotation.x = -0.4 + buck * 0.35;
+        frontRightLeg.rotation.x = -0.4 + buck * 0.35;
+        backLeftLeg.rotation.x = 0.35 - buck * 0.35;
+        backRightLeg.rotation.x = 0.35 - buck * 0.35;
 
         if (ctx.standingMesh && ctx.standingMesh.userData.isDogPart) {
           const flingDir = new THREE.Vector3(Math.cos(time * 14), 0.85, Math.sin(time * 14)).normalize();
@@ -188,77 +188,76 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
         const toPlayerZ = playerPos.z - dogColossus.position.z;
         const distToPlayer = Math.hypot(toPlayerX, toPlayerZ);
 
-        // 状態遷移：patrol -> charge -> rest
-        if (aiState === 'patrol' && stateTimer > 5.5) {
+        // 状態遷移：patrol(ゆったり) -> charge(短め) -> rest(長め)
+        if (aiState === 'patrol' && stateTimer > 6.5) {
           aiState = 'charge';
           stateTimer = 0;
           targetYaw = Math.atan2(toPlayerX, toPlayerZ);
           ctx.setAlert('犬型巨像が突進してくる！', '#c0392b');
-        } else if (aiState === 'charge' && stateTimer > 3.8) {
+        } else if (aiState === 'charge' && stateTimer > 2.8) {
           aiState = 'rest';
           stateTimer = 0;
           ctx.setAlert('犬型巨像が息を整えている！今が乗るチャンス！', '#1a5c38');
-        } else if (aiState === 'rest' && stateTimer > 3.2) {
+        } else if (aiState === 'rest' && stateTimer > 4.8) {
           aiState = 'patrol';
           stateTimer = 0;
           ctx.setAlert('', '#1a5c38');
         }
 
         if (aiState === 'rest') {
-          const pant = Math.sin(time * 5.0);
-          bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 7.2 + pant * 0.2, delta * 4);
-          bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, 0.08, delta * 4);
+          const pant = Math.sin(time * 3.2);
+          bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 7.2 + pant * 0.14, delta * 3);
+          bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, 0.08, delta * 3);
           bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, 0, delta * 4);
-          headPivot.rotation.x = 0.22 + pant * 0.08;
-          tailPivot.rotation.x = THREE.MathUtils.lerp(tailPivot.rotation.x, 0.45, delta * 4);
-          tailPivot.rotation.y = Math.sin(time * 3.0) * 0.15;
+          headPivot.rotation.x = 0.22 + pant * 0.06;
+          tailPivot.rotation.x = THREE.MathUtils.lerp(tailPivot.rotation.x, 0.45, delta * 3);
+          tailPivot.rotation.y = Math.sin(time * 2.0) * 0.12;
 
-          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, 0, delta * 5);
-          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, 0, delta * 5);
-          backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, 0, delta * 5);
-          backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, 0, delta * 5);
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, 0, delta * 4);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, 0, delta * 4);
+          backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, 0, delta * 4);
+          backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, 0, delta * 4);
         } else {
           const isCharging = aiState === 'charge';
-          const moveSpeed = isCharging ? 18.0 : 10.5;
-          const gallopFreq = isCharging ? 9.5 : 5.5;
+          const moveSpeed = isCharging ? 10.5 : 5.4;
+          const gallopFreq = isCharging ? 5.6 : 3.2;
 
           // アリーナ外周に近づいたら中央へ戻る
           const distFromCenter = Math.hypot(dogColossus.position.x, dogColossus.position.z);
           if (distFromCenter > 120) {
             targetYaw = Math.atan2(-dogColossus.position.x, -dogColossus.position.z);
           } else if (isCharging) {
-            if (distToPlayer > 18) {
+            if (distToPlayer > 22) {
               targetYaw = Math.atan2(toPlayerX, toPlayerZ);
             }
           } else {
-            // プレイヤーの周囲を旋回するように走る
             const orbitYaw = Math.atan2(toPlayerX, toPlayerZ) + Math.PI * 0.35;
             targetYaw = orbitYaw;
           }
 
           targetYaw = helpers.avoidPillarsYaw(dogColossus.position, targetYaw, DOG_RADIUS, pillarObstacles, 24);
-          dogColossus.rotation.y = helpers.lerpAngle(dogColossus.rotation.y, targetYaw, delta * (isCharging ? 2.8 : 2.2));
+          dogColossus.rotation.y = helpers.lerpAngle(dogColossus.rotation.y, targetYaw, delta * (isCharging ? 1.6 : 1.1));
           dogColossus.translateZ(delta * moveSpeed);
 
           // 柱を絶対にすり抜けないハード押し戻し
           helpers.resolveCirclePillars(dogColossus.position, DOG_RADIUS, pillarObstacles, 0, 2.0);
 
-          // ギャロップ歩行アニメーション
+          // 落ち着いた歩行・走行アニメーション
           const phase = time * gallopFreq;
-          const frontSwing = Math.sin(phase) * (isCharging ? 0.68 : 0.48);
-          const backSwing = Math.sin(phase + Math.PI * 0.85) * (isCharging ? 0.68 : 0.48);
+          const frontSwing = Math.sin(phase) * (isCharging ? 0.48 : 0.32);
+          const backSwing = Math.sin(phase + Math.PI * 0.85) * (isCharging ? 0.48 : 0.32);
 
           frontLeftLeg.rotation.x = frontSwing;
-          frontRightLeg.rotation.x = Math.sin(phase + 0.35) * (isCharging ? 0.65 : 0.45);
+          frontRightLeg.rotation.x = Math.sin(phase + 0.35) * (isCharging ? 0.45 : 0.3);
           backLeftLeg.rotation.x = backSwing;
-          backRightLeg.rotation.x = Math.sin(phase + Math.PI * 0.85 + 0.35) * (isCharging ? 0.65 : 0.45);
+          backRightLeg.rotation.x = Math.sin(phase + Math.PI * 0.85 + 0.35) * (isCharging ? 0.45 : 0.3);
 
-          bodyPivot.position.y = 8.2 + Math.abs(Math.sin(phase)) * (isCharging ? 1.1 : 0.55);
-          bodyPivot.rotation.x = Math.cos(phase) * (isCharging ? 0.14 : 0.06);
+          bodyPivot.position.y = 8.2 + Math.abs(Math.sin(phase)) * (isCharging ? 0.55 : 0.25);
+          bodyPivot.rotation.x = Math.cos(phase) * (isCharging ? 0.08 : 0.035);
           bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, 0, delta * 5);
-          headPivot.rotation.x = Math.sin(phase) * 0.08;
+          headPivot.rotation.x = Math.sin(phase) * 0.05;
           tailPivot.rotation.x = THREE.MathUtils.lerp(tailPivot.rotation.x, 0.12, delta * 4);
-          tailPivot.rotation.y = Math.sin(phase * 0.7) * 0.3;
+          tailPivot.rotation.y = Math.sin(phase * 0.7) * 0.2;
         }
       }
 

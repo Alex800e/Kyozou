@@ -235,6 +235,7 @@
   let isGrabbingTop = false;
   let grabbedMesh = null;
   let standingMesh = null;
+  let isTrapped = false;
 
   // 巨像に乗った時の主人公ズーム管理
   const COLOSSUS_ZOOM_RADIUS = 8.5;
@@ -324,6 +325,18 @@
     isGrabbingTop = false;
     grabbedMesh = null;
     standingMesh = null;
+    isTrapped = false;
+  }
+
+  function trapPlayer(parentObj, localPos, statusText) {
+    detachToWorld();
+    parentObj.attach(playerGroup);
+    playerGroup.position.copy(localPos);
+    isTrapped = true;
+    isGrounded = false;
+    velocity.set(0, 0, 0);
+    playerMesh.material = playerGrabMat;
+    if (statusText) setStatus(statusText, '#c0392b');
   }
 
   function flingPlayer(dir, power, statusText) {
@@ -343,10 +356,12 @@
       grabbedMesh,
       standingMesh,
       isGrounded,
+      isTrapped,
       activeWeakIndex,
       playerPos: stagePlayerPos,
       setAlert,
-      flingPlayer
+      flingPlayer,
+      trapPlayer
     };
   }
 
@@ -409,6 +424,7 @@
   }
 
   function doJump() {
+    if (isTrapped) return;
     if (isGrounded || standingMesh || isGrabbing) {
       detachToWorld();
       velocity.set(0, 13.5, 0);
@@ -421,13 +437,19 @@
     if (stabTimer > 0 || bossDefeated) return;
     stabTimer = STAB_DURATION;
 
+    const playerWorld = new THREE.Vector3();
+    playerGroup.getWorldPosition(playerWorld);
+    playerWorld.y += PLAYER_HALF_H;
+
+    // ステージ固有の刺突処理（例：蛙の口内弱点を刺してノーダメージ脱出）
+    if (activeStage.onCustomStab && activeStage.onCustomStab(playerWorld, getStageContext())) {
+      return;
+    }
+
     const activeWp = getActiveWeakPointEntry();
     if (!activeWp || !activeWp.mesh) return;
 
-    const playerWorld = new THREE.Vector3();
     const weakWorld = new THREE.Vector3();
-    playerGroup.getWorldPosition(playerWorld);
-    playerWorld.y += PLAYER_HALF_H;
     activeWp.mesh.getWorldPosition(weakWorld);
 
     if (playerWorld.distanceTo(weakWorld) < 6.8) {
@@ -620,7 +642,7 @@
   }
 
   function tryGrab() {
-    if (isGrabbing) return;
+    if (isGrabbing || isTrapped) return;
 
     // すでにパーツの上面（頭頂や背中など）に立っている場合は、そのまま上面にしがみつく
     if (standingMesh) {
@@ -847,7 +869,10 @@
     // --- プレイヤーの移動処理 ---
     const isShaking = activeStage.isShaking();
 
-    if (isGrabbing && grabbedMesh) {
+    if (isTrapped) {
+      // 捕獲中（例：蛙の口の中）は移動不可・刺突で脱出待ち
+      velocity.set(0, 0, 0);
+    } else if (isGrabbing && grabbedMesh) {
       const sc = getMeshScale(grabbedMesh);
       grabbedMesh.getWorldQuaternion(tmpParentQuat);
       tmpInvParentQuat.copy(tmpParentQuat).invert();

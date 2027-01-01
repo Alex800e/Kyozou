@@ -122,13 +122,14 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
   ];
 
   const SHARK_ISLAND_RADIUS = 16.0;
-  let swimMode = 'approachIsland'; // 'approachIsland' | 'surface' | 'dive'
+  let swimMode = 'freeRoam'; // 'freeRoam' | 'approachIsland' | 'surface' | 'dive'
   let modeTimer = 0;
   let nextModeDuration = 4.5;
   let targetDepthY = -2.0;
   let hasMountedOnce = false;
   let shakeOffTimer = 0;
   let targetYaw = 0;
+  let freeRoamAngle = 0;
 
   function chooseNextOceanPattern(ctx, forceDive = false) {
     if (forceDive) {
@@ -162,16 +163,17 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
     weakPoints,
 
     reset(playerGroup, camera) {
-      swimMode = 'approachIsland';
+      swimMode = 'freeRoam';
       modeTimer = 0;
       nextModeDuration = 4.5;
-      targetDepthY = -2.0;
+      targetDepthY = -2.5;
       hasMountedOnce = false;
       shakeOffTimer = 0;
       targetYaw = 0;
+      freeRoamAngle = 0;
       // 最初の小さい浮島の上からスタート
       playerGroup.position.set(0, 2.3, 26);
-      sharkColossus.position.set(28, -2.5, -24);
+      sharkColossus.position.set(85, -2.5, -65);
       sharkColossus.rotation.set(0, 0, 0);
       sharkRollPivot.rotation.set(0, 0, 0);
       tailPivot.rotation.set(0, 0, 0);
@@ -242,10 +244,14 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
           (ctx.isGrabbing && ctx.grabbedMesh && ctx.grabbedMesh.userData.isSharkPart) ||
           (ctx.standingMesh && ctx.standingMesh.userData.isSharkPart)
         );
+        const playerOnIsland = Boolean(
+          (ctx.standingMesh && ctx.standingMesh.userData.isIsland) ||
+          (ctx.isGrabbing && ctx.grabbedMesh && ctx.grabbedMesh.userData.isIsland)
+        );
         const playerPos = ctx.playerPos || new THREE.Vector3(0, 0, 26);
 
         if (playerOnShark) {
-          if (swimMode === 'approachIsland') {
+          if (swimMode === 'approachIsland' || swimMode === 'freeRoam') {
             chooseNextOceanPattern(ctx, true);
           } else {
             modeTimer += delta;
@@ -253,15 +259,18 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
               chooseNextOceanPattern(ctx, false);
             }
           }
-        } else {
-          // プレイヤーがいる浮島のすぐ脇に浮上して近づいてくる！
+        } else if (playerOnIsland) {
+          // プレイヤーが小さい浮島に乗ったら、その浮島へゆっくり近づく！
           hasMountedOnce = false;
           swimMode = 'approachIsland';
+        } else {
+          // プレイヤーが海を泳いでいる間は、サメは遠くを自由に泳ぐ！
+          hasMountedOnce = false;
+          swimMode = 'freeRoam';
         }
 
         let speed = 15.0;
         if (swimMode === 'approachIsland') {
-          // プレイヤーに最も近い浮島を探し、そのすぐ脇をゆっくり浮上通過する
           let nearestIsland = floatingIslands[0];
           let minD = Infinity;
           for (const isl of floatingIslands) {
@@ -276,17 +285,36 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
           const toIslZ = nearestIsland.z - sharkColossus.position.z;
           const distToIsl = Math.hypot(toIslX, toIslZ);
 
-          if (distToIsl < 34) {
-            // 浮島のすぐ横で大きく浮上し、速度を落として飛び乗りやすくする！
-            targetDepthY = -1.2;
-            speed = 9.5;
+          if (distToIsl < 36) {
+            // 浮島のすぐ横にゆっくり浮上して通過する
+            targetDepthY = -1.1;
+            speed = 6.2;
             targetYaw = Math.atan2(toIslX, toIslZ) + Math.PI * 0.42;
-            ctx.setAlert('サメ型巨像が浮島のそばに浮上した！飛び乗って掴め！', '#1a5c38');
+            ctx.setAlert('サメ型巨像が浮島のそばにゆっくり浮上した！飛び乗って掴め！', '#1a5c38');
           } else {
-            targetDepthY = -4.5;
-            speed = 16.5;
+            // 浮島へ向かってゆっくりと近づく
+            targetDepthY = -2.8;
+            speed = 8.5;
             targetYaw = Math.atan2(toIslX, toIslZ);
+            ctx.setAlert('サメ型巨像が浮島へゆっくり近づいてきている...', '#1b4f72');
           }
+        } else if (swimMode === 'freeRoam') {
+          // プレイヤーが泳いでいる間は、遠くの沖合を自由に大きく回遊する
+          freeRoamAngle += delta * 0.14;
+          const roamRadius = 135 + Math.sin(time * 0.35) * 28;
+          const goalX = Math.cos(freeRoamAngle) * roamRadius;
+          const goalZ = Math.sin(freeRoamAngle) * roamRadius;
+          const distToPlayer = Math.hypot(playerPos.x - sharkColossus.position.x, playerPos.z - sharkColossus.position.z);
+
+          if (distToPlayer < 60) {
+            // 泳いでいるプレイヤーからは遠ざかるように沖へ泳ぐ
+            targetYaw = Math.atan2(sharkColossus.position.x - playerPos.x, sharkColossus.position.z - playerPos.z);
+          } else {
+            targetYaw = Math.atan2(goalX - sharkColossus.position.x, goalZ - sharkColossus.position.z);
+          }
+          targetDepthY = -3.2 + Math.sin(time * 0.7) * 2.5;
+          speed = 16.0;
+          ctx.setAlert('サメ型巨像は沖合を自由に泳いでいる…小さい浮島に乗ると近づいてくる！', '#1b4f72');
         } else {
           speed = (swimMode === 'dive') ? 19.0 : 14.5;
           const distFromCenter = Math.hypot(sharkColossus.position.x, sharkColossus.position.z);
