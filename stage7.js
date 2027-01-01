@@ -6,61 +6,64 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // サバンナの登れる高い石柱（キリン型巨像の背中や首に飛び乗れる）
+  // サバンナの登れる高い石柱（2倍サイズのキリン型巨像に合わせて配置）
   const savannaPillars = [
-    { x: -36, z: -28, h: 24 },
-    { x: 36, z: -28, h: 26 },
-    { x: -46, z: 26, h: 22 },
-    { x: 46, z: 26, h: 28 },
-    { x: 0, z: -66, h: 26 },
-    { x: 0, z: 60, h: 24 },
-    { x: -72, z: -4, h: 30 },
-    { x: 72, z: -4, h: 28 }
+    { x: -68, z: -52, h: 44 },
+    { x: 68, z: -52, h: 48 },
+    { x: -84, z: 48, h: 42 },
+    { x: 84, z: 48, h: 50 },
+    { x: 0, z: -118, h: 48 },
+    { x: 0, z: 108, h: 44 },
+    { x: -126, z: -4, h: 52 },
+    { x: 126, z: -4, h: 50 }
   ];
   for (const p of savannaPillars) {
-    makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    makePart(6.7, 1.8, 6.7, p.x, p.h - 0.9, p.z, mats.fur, group, null);
-    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
+    makePart(8.0, p.h, 8.0, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
+    makePart(8.1, 2.0, 8.1, p.x, p.h - 1.0, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(4.0, 4.0), height: p.h });
   }
 
   // 外周の岩柱（装飾）
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2;
-    const radius = 124 + (i % 3) * 16;
-    const h = 24 + (i % 4) * 9;
+    const radius = 205 + (i % 3) * 20;
+    const h = 34 + (i % 4) * 12;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(10, h, 8, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(5, 4), height: h });
+    makePart(14, h, 10, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(7, 5), height: h });
   }
 
-  // キリン型巨像本体（全高 約52m）
+  // キリン型巨像本体（2倍スケール：全高 約104m）
   const giraffeColossus = new THREE.Group();
+  giraffeColossus.scale.setScalar(2);
   group.add(giraffeColossus);
 
-  const bodyPivot = new THREE.Group();
-  bodyPivot.position.set(0, 22.0, 0);
-  giraffeColossus.add(bodyPivot);
+  // 後ろ足で立ち上がるための支点（後脚の付け根付近に配置）
+  const rearPivot = new THREE.Group();
+  rearPivot.position.set(0, 22.0, -5.8);
+  giraffeColossus.add(rearPivot);
 
-  // 胴体（キリンらしく前肩が高く後ろへ傾斜）
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.set(0, 0, 5.8);
+  rearPivot.add(bodyPivot);
+
+  // 胴体（模様は体にぴったり沿わせてめり込みを完全防止）
   makePart(8.5, 7.2, 16.5, 0, 1.2, 0, mats.giraffeBody, bodyPivot, parts, { isGiraffePart: true });
   makePart(7.2, 2.0, 15.0, 0, 5.2, -0.5, mats.fur, bodyPivot, parts, { isGiraffePart: true });
-  // 模様ブロック（側面装飾）
-  makePart(8.8, 2.4, 3.2, 0, 2.2, 3.8, mats.giraffeSpot, bodyPivot, null);
-  makePart(8.8, 2.2, 3.0, 0, 0.2, -2.5, mats.giraffeSpot, bodyPivot, null);
-  makePart(8.8, 2.0, 2.8, 0, 2.5, -5.8, mats.giraffeSpot, bodyPivot, null);
+  makePart(8.54, 2.4, 3.2, 0, 2.2, 3.8, mats.giraffeSpot, bodyPivot, null);
+  makePart(8.54, 2.2, 3.0, 0, 0.2, -2.5, mats.giraffeSpot, bodyPivot, null);
+  makePart(8.54, 2.0, 2.8, 0, 2.5, -5.8, mats.giraffeSpot, bodyPivot, null);
 
-  // 長大な首（22m！定期的に低く下げてくれる）
+  // 長大な首（定期的に低く下げてくれる）
   const neckPivot = new THREE.Group();
   neckPivot.position.set(0, 4.5, 6.8);
   bodyPivot.add(neckPivot);
 
   makePart(4.6, 22.0, 5.0, 0, 11.0, 0, mats.giraffeBody, neckPivot, parts, { isGiraffePart: true });
-  // 首のたてがみ（登りやすい体毛）
   makePart(3.8, 21.0, 1.6, 0, 11.0, -2.8, mats.fur, neckPivot, parts, { isGiraffePart: true });
-  // 首の斑点装飾
-  makePart(4.9, 2.6, 2.8, 0, 6.0, 0.4, mats.giraffeSpot, neckPivot, null);
-  makePart(4.9, 2.6, 2.8, 0, 13.5, 0.4, mats.giraffeSpot, neckPivot, null);
+  makePart(4.64, 2.6, 2.8, 0, 6.0, 0.4, mats.giraffeSpot, neckPivot, null);
+  makePart(4.64, 2.6, 2.8, 0, 13.5, 0.4, mats.giraffeSpot, neckPivot, null);
 
   // 頭部
   const headPivot = new THREE.Group();
@@ -69,13 +72,10 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
 
   makePart(4.6, 4.0, 7.6, 0, 0.5, 2.0, mats.giraffeBody, headPivot, parts, { isGiraffePart: true });
   makePart(3.2, 2.4, 4.2, 0, -0.2, 6.8, mats.stone, headPivot, parts, { isGiraffePart: true });
-  // キリンの角（オシコーン2本）
   makePart(0.8, 2.8, 0.8, -1.2, 3.6, 0.2, mats.stone, headPivot, null);
   makePart(0.8, 2.8, 0.8, 1.2, 3.6, 0.2, mats.stone, headPivot, null);
-  // 耳（左右）
   makePart(2.2, 0.9, 1.2, -3.0, 2.0, -0.6, mats.giraffeSpot, headPivot, null);
   makePart(2.2, 0.9, 1.2, 3.0, 2.0, -0.6, mats.giraffeSpot, headPivot, null);
-  // 目（左右）
   makePart(0.8, 0.8, 0.6, -2.2, 1.0, 3.8, mats.eye, headPivot, null);
   makePart(0.8, 0.8, 0.6, 2.2, 1.0, 3.8, mats.eye, headPivot, null);
 
@@ -96,8 +96,8 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
   bodyPivot.add(tailPivot);
   makePart(1.8, 10.5, 1.8, 0, -5.0, -0.6, mats.fur, tailPivot, parts, { isGiraffePart: true });
 
-  // 長い四肢（22m）
-  function createGiraffeLeg(x, z, mat) {
+  // 前脚（bodyPivotに付属：立ち上がり時に高く上がる）
+  function createFrontLeg(x, z, mat) {
     const legPivot = new THREE.Group();
     legPivot.position.set(x, 0, z);
     bodyPivot.add(legPivot);
@@ -106,20 +106,31 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
     return legPivot;
   }
 
-  const frontLeftLeg = createGiraffeLeg(3.4, 5.8, mats.fur);
-  const frontRightLeg = createGiraffeLeg(-3.4, 5.8, mats.giraffeBody);
-  const backLeftLeg = createGiraffeLeg(3.2, -5.8, mats.giraffeBody);
-  const backRightLeg = createGiraffeLeg(-3.2, -5.8, mats.fur);
+  // 後脚（giraffeColossus直下に配置：後ろ足2本で立ち上がる支えになる）
+  function createBackLeg(x, z, mat) {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(x, 22.0, z);
+    giraffeColossus.add(legPivot);
+    makePart(3.0, 22.0, 3.4, 0, -11.0, 0, mat, legPivot, parts, { isGiraffePart: true });
+    makePart(3.4, 2.0, 4.2, 0, -21.0, 0.3, mats.stone, legPivot, parts, { isGiraffePart: true });
+    return legPivot;
+  }
 
-  const GIRAFFE_RADIUS = 13.5;
-  let aiState = 'walk'; // 'walk' | 'lowerNeck'
+  const frontLeftLeg = createFrontLeg(3.4, 5.8, mats.fur);
+  const frontRightLeg = createFrontLeg(-3.4, 5.8, mats.giraffeBody);
+  const backLeftLeg = createBackLeg(3.2, -5.8, mats.giraffeBody);
+  const backRightLeg = createBackLeg(-3.2, -5.8, mats.fur);
+
+  const GIRAFFE_RADIUS = 27.0;
+  let aiState = 'walk'; // 'walk' | 'lowerNeck' | 'rearSlam'
   let stateTimer = 0;
-  let shakeOffTimer = 0;
+  let rearSlamTimer = 0;
+  let hasSlammed = false;
   let targetYaw = 0;
 
   return {
     id: 7,
-    name: '巨像の体力（キリン型・全高 約52m）',
+    name: '巨像の体力（キリン型・全高 約104m）',
     groundMat: mats.savanna,
     groundHint: '状態：サバンナ（高い石柱から飛び乗るか、長い脚や下がった首からよじ登れ！）',
     group,
@@ -129,16 +140,18 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
     reset(playerGroup, camera) {
       aiState = 'walk';
       stateTimer = 0;
-      shakeOffTimer = 0;
+      rearSlamTimer = 0;
+      hasSlammed = false;
       targetYaw = 0;
-      playerGroup.position.set(0, 0, 24);
-      giraffeColossus.position.set(0, 0, -34);
+      playerGroup.position.set(0, 0, 44);
+      giraffeColossus.position.set(0, 0, -56);
       giraffeColossus.rotation.set(0, 0, 0);
-      bodyPivot.position.set(0, 22.0, 0);
+      rearPivot.position.set(0, 22.0, -5.8);
+      rearPivot.rotation.set(0, 0, 0);
       bodyPivot.rotation.set(0, 0, 0);
       neckPivot.rotation.set(0.22, 0, 0);
       headPivot.rotation.set(0, 0, 0);
-      camera.position.set(0, 8, 44);
+      camera.position.set(0, 16, 78);
     },
 
     onPlayerTouch() {
@@ -146,44 +159,73 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
     },
 
     onWeakPointHit(ctx) {
-      shakeOffTimer = 2.6;
-      ctx.setAlert('⚠ キリン型巨像が長い首を激しく振り回している！しがみつけ！', '#c0392b');
+      aiState = 'rearSlam';
+      rearSlamTimer = 0;
+      hasSlammed = false;
+      ctx.setAlert('⚠ キリン型巨像が後ろ足2本で立ち上がった！前足を叩きつけるぞ！', '#c0392b');
     },
 
     onDefeated() {
-      shakeOffTimer = 0;
+      aiState = 'walk';
+      rearSlamTimer = 0;
     },
 
     isShaking() {
-      return shakeOffTimer > 0;
+      return aiState === 'rearSlam';
     },
 
     update(delta, time, ctx) {
       if (ctx.bossDefeated) {
-        bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 4.5, delta * 0.9);
-        bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, Math.PI / 2 - 0.12, delta * 0.9);
+        rearPivot.position.y = THREE.MathUtils.lerp(rearPivot.position.y, 6.0, delta * 0.9);
+        rearPivot.rotation.z = THREE.MathUtils.lerp(rearPivot.rotation.z, Math.PI / 2 - 0.12, delta * 0.9);
+        rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0, delta * 1.0);
         neckPivot.rotation.x = THREE.MathUtils.lerp(neckPivot.rotation.x, 0.3, delta * 0.9);
-      } else if (shakeOffTimer > 0) {
-        shakeOffTimer = Math.max(0, shakeOffTimer - delta);
-        const whip = Math.sin(time * 17);
-        const bob = Math.cos(time * 13);
+      } else if (aiState === 'rearSlam') {
+        rearSlamTimer += delta;
 
-        neckPivot.rotation.z = whip * 0.48;
-        neckPivot.rotation.x = 0.25 + bob * 0.32;
-        bodyPivot.rotation.z = whip * 0.22;
-        bodyPivot.rotation.x = bob * 0.15;
+        if (rearSlamTimer < 1.15) {
+          // 後ろ足2本で高く立ち上がる
+          const t = rearSlamTimer / 1.15;
+          rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, -0.78 * t, delta * 7);
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, 0.65, delta * 6);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, 0.55, delta * 6);
+          backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, -0.15, delta * 5);
+          backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, -0.15, delta * 5);
+          neckPivot.rotation.x = THREE.MathUtils.lerp(neckPivot.rotation.x, 0.05, delta * 5);
+        } else if (rearSlamTimer < 1.55) {
+          // 前足を地面へ勢いよく叩きつける！
+          rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0.04, delta * 16);
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, -0.12, delta * 14);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, -0.12, delta * 14);
+          backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, 0, delta * 10);
+          backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, 0, delta * 10);
 
-        if (ctx.standingMesh && ctx.standingMesh.userData.isGiraffePart) {
-          const flingDir = new THREE.Vector3(Math.cos(time * 11), 0.8, Math.sin(time * 11)).normalize();
-          ctx.flingPlayer(flingDir, 19, '状態：【振り落とされた！】暴れている間はR1/R2(Shift)でしがみついて！');
-        }
-
-        if (shakeOffTimer === 0) {
-          neckPivot.rotation.z = 0;
-          bodyPivot.rotation.set(0, 0, 0);
-          ctx.setAlert('', '#c0392b');
+          if (!hasSlammed && rearSlamTimer >= 1.42) {
+            hasSlammed = true;
+            // しがみついていても絶対に叩き落とす！
+            const playerOnGiraffe = Boolean(
+              ctx.isGrabbing || (ctx.standingMesh && ctx.standingMesh.userData.isGiraffePart)
+            );
+            if (playerOnGiraffe) {
+              const flingDir = new THREE.Vector3(Math.cos(time * 9), 0.72, Math.sin(time * 9)).normalize();
+              ctx.flingPlayer(flingDir, 28, '状態：【前足の叩きつけ衝撃で叩き落とされた！】');
+            }
+            ctx.setAlert('💥 キリン型巨像が前足を地面に叩きつけた！', '#c0392b');
+          }
+        } else {
+          // 衝撃の余韻から通常歩行へ戻る
+          rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0, delta * 8);
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, 0, delta * 6);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, 0, delta * 6);
+          if (rearSlamTimer >= 2.2) {
+            rearPivot.rotation.x = 0;
+            aiState = 'walk';
+            stateTimer = 0;
+            ctx.setAlert('', '#c0392b');
+          }
         }
       } else {
+        rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0, delta * 5);
         stateTimer += delta;
         if (aiState === 'walk' && stateTimer > 8.0) {
           aiState = 'lowerNeck';
@@ -204,24 +246,23 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
           backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, 0, delta * 3);
           backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, 0, delta * 3);
         } else {
-          const walkSpeed = 6.2;
+          const walkSpeed = 7.5;
           const distFromCenter = Math.hypot(giraffeColossus.position.x, giraffeColossus.position.z);
-          if (distFromCenter > 88) {
+          if (distFromCenter > 150) {
             targetYaw = Math.atan2(-giraffeColossus.position.x, -giraffeColossus.position.z);
           } else {
-            targetYaw = giraffeColossus.rotation.y + delta * 0.18;
+            targetYaw = giraffeColossus.rotation.y + delta * 0.16;
           }
 
-          targetYaw = helpers.avoidPillarsYaw(giraffeColossus.position, targetYaw, GIRAFFE_RADIUS, pillarObstacles, 18);
+          targetYaw = helpers.avoidPillarsYaw(giraffeColossus.position, targetYaw, GIRAFFE_RADIUS, pillarObstacles, 28);
           giraffeColossus.rotation.y = helpers.lerpAngle(giraffeColossus.rotation.y, targetYaw, delta * 1.8);
           giraffeColossus.translateZ(delta * walkSpeed);
 
-          // 柱を絶対にすり抜けないハード押し戻し
-          helpers.resolveCirclePillars(giraffeColossus.position, GIRAFFE_RADIUS, pillarObstacles, 0, 1.5);
+          helpers.resolveCirclePillars(giraffeColossus.position, GIRAFFE_RADIUS, pillarObstacles, 0, 2.0);
 
           const stride = Math.sin(time * 2.2);
           frontLeftLeg.rotation.x = stride * 0.34;
-          backLeftLeg.rotation.x = stride * 0.30; // キリン特有の側対歩
+          backLeftLeg.rotation.x = stride * 0.30;
           frontRightLeg.rotation.x = -stride * 0.34;
           backRightLeg.rotation.x = -stride * 0.30;
 
