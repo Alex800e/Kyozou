@@ -77,8 +77,13 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
   let birdState = 'perched'; // 'perched' | 'takingOff' | 'flying' | 'returning'
   let currentPerchIndex = 0;
   let birdFlightAngle = 0;
+  let birdOrbitDir = 1;
   let birdRollTimer = 0;
   const BIRD_ROLL_DURATION = 2.0;
+  let sharpTurnTimer = 0;
+  let sharpTurnDir = 1;
+  const SHARP_TURN_DURATION = 2.6;
+  let sharpTurnCooldown = 10.0;
   let birdGroundWaitTimer = 0;
   let perchIdleTimer = 0;
 
@@ -109,7 +114,10 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
       birdState = 'perched';
       currentPerchIndex = Math.floor(Math.random() * perchPositions.length);
       const startPerch = perchPositions[currentPerchIndex];
+      birdOrbitDir = 1;
       birdRollTimer = 0;
+      sharpTurnTimer = 0;
+      sharpTurnCooldown = 9.0 + Math.random() * 6.0;
       birdGroundWaitTimer = 0;
       perchIdleTimer = 0;
 
@@ -140,10 +148,11 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
 
     onDefeated() {
       birdRollTimer = 0;
+      sharpTurnTimer = 0;
     },
 
     isShaking() {
-      return birdRollTimer > 0;
+      return birdRollTimer > 0 || sharpTurnTimer > 0;
     },
 
     update(delta, time, ctx) {
@@ -186,22 +195,52 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
           ctx.setAlert('', '#1a5c38');
         }
       } else if (birdState === 'flying') {
-        const orbitRadius = 135;
-        const angularSpeed = 0.22;
+        const playerOnBird = Boolean(
+          (ctx.isGrabbing && ctx.grabbedMesh && ctx.grabbedMesh.userData.isBirdPart) ||
+          (ctx.standingMesh && ctx.standingMesh.userData.isBirdPart)
+        );
+
+        // 鳥に乗っているとき、頻繁すぎない適度なランダム間隔（10〜17秒）で急旋回を発動
+        if (playerOnBird && birdRollTimer === 0 && sharpTurnTimer === 0) {
+          sharpTurnCooldown -= delta;
+          if (sharpTurnCooldown <= 0) {
+            sharpTurnTimer = SHARP_TURN_DURATION;
+            sharpTurnDir = Math.random() < 0.5 ? 1 : -1;
+            birdOrbitDir = sharpTurnDir;
+            sharpTurnCooldown = 10.0 + Math.random() * 7.0;
+            ctx.setAlert('⚠ 鳥型巨像が急旋回する！しがみつけ！', '#c0392b');
+          }
+        }
+
+        const isSharpTurning = sharpTurnTimer > 0;
+        if (isSharpTurning) {
+          sharpTurnTimer = Math.max(0, sharpTurnTimer - delta);
+          if (ctx.standingMesh && ctx.standingMesh.userData.isBirdPart) {
+            const flingDir = new THREE.Vector3(Math.cos(time * 10), 0.55, Math.sin(time * 10)).normalize();
+            ctx.flingPlayer(flingDir, 17, '状態：【急旋回で振り落とされた！】R1/R2(Shift)でしがみついて！');
+          }
+          if (sharpTurnTimer === 0 && birdRollTimer === 0) {
+            ctx.setAlert('', '#c0392b');
+          }
+        }
+
+        const orbitRadius = isSharpTurning ? 102 : 135;
+        const angularSpeed = (isSharpTurning ? 0.52 : 0.22) * birdOrbitDir;
         birdFlightAngle += delta * angularSpeed;
 
         const targetX = Math.sin(birdFlightAngle) * orbitRadius;
         const targetZ = Math.cos(birdFlightAngle) * orbitRadius;
-        const targetY = 68 + Math.sin(time * 0.8) * 8;
+        const targetY = (isSharpTurning ? 60 : 68) + Math.sin(time * 0.8) * 8;
 
-        birdColossus.position.x = THREE.MathUtils.lerp(birdColossus.position.x, targetX, delta * 1.8);
-        birdColossus.position.z = THREE.MathUtils.lerp(birdColossus.position.z, targetZ, delta * 1.8);
+        birdColossus.position.x = THREE.MathUtils.lerp(birdColossus.position.x, targetX, delta * (isSharpTurning ? 2.6 : 1.8));
+        birdColossus.position.z = THREE.MathUtils.lerp(birdColossus.position.z, targetZ, delta * (isSharpTurning ? 2.6 : 1.8));
         birdColossus.position.y = THREE.MathUtils.lerp(birdColossus.position.y, targetY, delta * 1.8);
 
-        birdColossus.rotation.y = lerpAngle(birdColossus.rotation.y, birdFlightAngle + Math.PI / 2, delta * 3);
-        birdColossus.rotation.x = THREE.MathUtils.lerp(birdColossus.rotation.x, 0, delta * 2);
+        const headingOffset = birdOrbitDir >= 0 ? (Math.PI / 2) : (-Math.PI / 2);
+        birdColossus.rotation.y = lerpAngle(birdColossus.rotation.y, birdFlightAngle + headingOffset, delta * (isSharpTurning ? 4.5 : 3));
+        birdColossus.rotation.x = THREE.MathUtils.lerp(birdColossus.rotation.x, isSharpTurning ? 0.14 : 0, delta * 2.5);
 
-        const flapFreq = (birdRollTimer > 0) ? 7.5 : 2.6;
+        const flapFreq = (birdRollTimer > 0) ? 7.5 : (isSharpTurning ? 5.2 : 2.6);
         const flap = Math.sin(time * flapFreq);
         birdLeftWingPivot.rotation.z = flap * 0.45;
         birdRightWingPivot.rotation.z = -flap * 0.45;
@@ -268,6 +307,9 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
           birdRollPivot.rotation.z = 0;
           ctx.setAlert('', '#c0392b');
         }
+      } else if (sharpTurnTimer > 0) {
+        // 急旋回中の深いバンク角（翼を大きく傾ける）
+        birdRollPivot.rotation.z = THREE.MathUtils.lerp(birdRollPivot.rotation.z, sharpTurnDir * 0.92, delta * 4.5);
       } else {
         birdRollPivot.rotation.z = THREE.MathUtils.lerp(birdRollPivot.rotation.z, 0, delta * 5);
       }

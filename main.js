@@ -237,14 +237,24 @@
   let standingMesh = null;
   let isTrapped = false;
 
-  // 巨像に乗った時の主人公ズーム管理
-  const COLOSSUS_ZOOM_RADIUS = 8.5;
+  // 巨像に乗った時の主人公ズーム管理＆カメラ追従デルタ
+  const COLOSSUS_ZOOM_RADIUS = 8.0;
   let wasOnColossus = false;
+  let colossusDesiredRadius = COLOSSUS_ZOOM_RADIUS;
   let autoZoomTargetRadius = null;
   let savedGroundCamRadius = 22;
+  const prevWorldPlayerPos = new THREE.Vector3();
+  const playerDelta = new THREE.Vector3();
+  const tmpTargetOffset = new THREE.Vector3(0, 1.2, 0);
+  let hasPrevPlayerPos = false;
 
   renderer.domElement.addEventListener('wheel', () => {
     autoZoomTargetRadius = null;
+    if (wasOnColossus) {
+      // 巨像搭乗中の手動ホイールズームを記憶
+      camOffset.copy(camera.position).sub(controls.target);
+      colossusDesiredRadius = THREE.MathUtils.clamp(camOffset.length(), controls.minDistance, 32);
+    }
   }, { passive: true });
 
   let stabTimer = 0;
@@ -387,7 +397,9 @@
     velocity.set(0, 0, 0);
     isGrounded = true;
     wasOnColossus = false;
+    colossusDesiredRadius = COLOSSUS_ZOOM_RADIUS;
     autoZoomTargetRadius = null;
+    hasPrevPlayerPos = false;
     bossHp = bossMaxHp;
     activeWeakIndex = 0;
     bossDefeated = false;
@@ -984,9 +996,15 @@
       resolveColossusCollisions(null);
     }
 
-    // カメラターゲット追従＆巨像搭乗時の主人公ズーム
+    // カメラターゲット追従（プレイヤー移動量をカメラにも加算し、高速飛行中や高所登攀中でも視点を360度自由に回せる）
     playerGroup.getWorldPosition(worldPlayerPos);
-    controls.target.copy(worldPlayerPos).add(new THREE.Vector3(0, 1.2, 0));
+    if (hasPrevPlayerPos) {
+      playerDelta.subVectors(worldPlayerPos, prevWorldPlayerPos);
+      camera.position.add(playerDelta);
+    }
+    prevWorldPlayerPos.copy(worldPlayerPos);
+    hasPrevPlayerPos = true;
+    controls.target.copy(worldPlayerPos).add(tmpTargetOffset);
 
     const attachedMesh = isGrabbing ? grabbedMesh : standingMesh;
     const isOnColossus = Boolean(attachedMesh && !attachedMesh.userData.isPillar);
@@ -997,7 +1015,8 @@
 
     if (isOnColossus && !wasOnColossus) {
       savedGroundCamRadius = THREE.MathUtils.clamp(camSpherical.radius, 14, 48);
-      autoZoomTargetRadius = COLOSSUS_ZOOM_RADIUS;
+      colossusDesiredRadius = COLOSSUS_ZOOM_RADIUS;
+      autoZoomTargetRadius = colossusDesiredRadius;
       wasOnColossus = true;
     } else if (wasOnColossus && isBackToOverview) {
       autoZoomTargetRadius = savedGroundCamRadius;
@@ -1009,7 +1028,13 @@
     }
 
     let cameraAdjusted = false;
-    if (autoZoomTargetRadius !== null) {
+    if (isOnColossus && camZoom === 0) {
+      // 巨像に乗っている間は、頭や首など高所へ移動しても常に主人公にズームされた距離を維持する
+      if (Math.abs(camSpherical.radius - colossusDesiredRadius) > 0.12) {
+        camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, colossusDesiredRadius, Math.min(1, delta * 5.0));
+        cameraAdjusted = true;
+      }
+    } else if (autoZoomTargetRadius !== null) {
       camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, autoZoomTargetRadius, Math.min(1, delta * 4.5));
       if (Math.abs(camSpherical.radius - autoZoomTargetRadius) < 0.15) {
         camSpherical.radius = autoZoomTargetRadius;
@@ -1019,7 +1044,7 @@
     }
 
     if (camRotX !== 0 || camRotY !== 0 || camZoom !== 0) {
-      const camRotateSpeed = 2.2 * delta;
+      const camRotateSpeed = 2.6 * delta;
       camSpherical.theta -= camRotX * camRotateSpeed;
       camSpherical.phi = THREE.MathUtils.clamp(
         camSpherical.phi + camRotY * camRotateSpeed,
@@ -1031,6 +1056,9 @@
         controls.minDistance,
         controls.maxDistance
       );
+      if (isOnColossus && camZoom !== 0) {
+        colossusDesiredRadius = THREE.MathUtils.clamp(camSpherical.radius, controls.minDistance, 32);
+      }
       cameraAdjusted = true;
     }
 
