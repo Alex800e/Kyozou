@@ -1,0 +1,289 @@
+window.createStage6 = function (scene, mats, makePart, helpers) {
+  const group = new THREE.Group();
+  const parts = [];
+  group.visible = false;
+  scene.add(group);
+
+  const pillarObstacles = [];
+
+  // フクロウがランダムに止まる高い古代樹の石柱（翼が隣の柱に絶対に干渉しない間隔）
+  const perchPositions = [
+    new THREE.Vector3(0, 26, -50),
+    new THREE.Vector3(60, 24, -18),
+    new THREE.Vector3(-60, 28, -18),
+    new THREE.Vector3(48, 25, 48),
+    new THREE.Vector3(-48, 22, 48),
+    new THREE.Vector3(0, 27, 4)
+  ];
+  for (let i = 0; i < perchPositions.length; i++) {
+    const pos = perchPositions[i];
+    makePart(8, pos.y, 8, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
+      isPillar: true,
+      perchIndex: i
+    });
+    pillarObstacles.push({ x: pos.x, z: pos.z, radius: Math.hypot(4, 4), height: pos.y });
+  }
+
+  // 外周の遺跡柱（装飾）
+  for (let i = 0; i < 14; i++) {
+    const angle = (i / 14) * Math.PI * 2;
+    const radius = 130 + (i % 3) * 24;
+    const h = 28 + (i % 4) * 10;
+    const px = Math.cos(angle) * radius;
+    const pz = Math.sin(angle) * radius;
+    makePart(7, h, 7, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(3.5, 3.5), height: h });
+  }
+
+  // フクロウ型巨像本体（翼幅 約58m・丸みのある胴体と大きな頭部・羽角）
+  const owlColossus = new THREE.Group();
+  group.add(owlColossus);
+
+  const owlRollPivot = new THREE.Group();
+  owlColossus.add(owlRollPivot);
+
+  // 丸みを帯びた羽毛の胴体
+  makePart(10.5, 8.5, 19.0, 0, 4.5, 0, mats.owlFeather, owlRollPivot, parts, { isOwlPart: true });
+  makePart(8.4, 2.0, 15.0, 0, 9.2, -0.5, mats.fur, owlRollPivot, parts, { isOwlPart: true });
+  // 短く広い尾羽
+  makePart(11.0, 1.5, 10.0, 0, 3.6, -13.5, mats.owlFeather, owlRollPivot, parts, { isOwlPart: true });
+
+  // 大きな丸い頭部（フクロウ特有の顔盤・羽角・大きな金色の目）
+  const owlHeadPivot = new THREE.Group();
+  owlHeadPivot.position.set(0, 7.2, 10.2);
+  owlRollPivot.add(owlHeadPivot);
+
+  makePart(9.2, 7.6, 7.8, 0, 1.2, 1.0, mats.owlFeather, owlHeadPivot, parts, { isOwlPart: true });
+  makePart(7.6, 1.4, 6.2, 0, 5.4, 0.8, mats.fur, owlHeadPivot, parts, { isOwlPart: true });
+  // 羽角（左右の耳羽）
+  makePart(1.6, 4.0, 1.8, -3.6, 6.0, 1.8, mats.stone, owlHeadPivot, null);
+  makePart(1.6, 4.0, 1.8, 3.6, 6.0, 1.8, mats.stone, owlHeadPivot, null);
+  // 大きな目（左右）
+  makePart(1.8, 1.8, 0.7, -2.5, 1.8, 5.0, mats.eye, owlHeadPivot, null);
+  makePart(1.8, 1.8, 0.7, 2.5, 1.8, 5.0, mats.eye, owlHeadPivot, null);
+  // 鉤くちばし
+  makePart(2.0, 2.4, 2.6, 0, 0.2, 5.6, mats.beak, owlHeadPivot, null);
+
+  // 左翼（幅広の静音翼）
+  const owlLeftWingPivot = new THREE.Group();
+  owlLeftWingPivot.position.set(5.2, 6.5, 1.5);
+  owlRollPivot.add(owlLeftWingPivot);
+  makePart(24, 2.0, 13.5, 12, 0, 0, mats.owlFeather, owlLeftWingPivot, parts, { isOwlPart: true });
+  makePart(13, 2.1, 8.5, 6.5, 0.3, 1.0, mats.fur, owlLeftWingPivot, parts, { isOwlPart: true });
+
+  // 右翼
+  const owlRightWingPivot = new THREE.Group();
+  owlRightWingPivot.position.set(-5.2, 6.5, 1.5);
+  owlRollPivot.add(owlRightWingPivot);
+  makePart(24, 2.0, 13.5, -12, 0, 0, mats.owlFeather, owlRightWingPivot, parts, { isOwlPart: true });
+  makePart(13, 2.1, 8.5, -6.5, 0.3, 1.0, mats.fur, owlRightWingPivot, parts, { isOwlPart: true });
+
+  // 弱点紋章（3か所：背中・右翼・頭頂）
+  const weakBack = makePart(4.5, 0.45, 5.0, 0, 10.45, -0.5, mats.weakPoint, owlRollPivot, null);
+  const weakWing = makePart(5.2, 0.45, 4.5, -12.0, 1.35, 0, mats.weakPoint, owlRightWingPivot, null);
+  const weakHead = makePart(4.0, 0.45, 4.0, 0, 6.35, 0.8, mats.weakPoint, owlHeadPivot, null);
+
+  const weakPoints = [
+    { mesh: weakBack, label: '背中' },
+    { mesh: weakWing, label: '右翼' },
+    { mesh: weakHead, label: '頭頂' }
+  ];
+
+  let owlState = 'perched'; // 'perched' | 'takingOff' | 'gliding' | 'returning'
+  let currentPerchIndex = 0;
+  let flightAngle = 0;
+  let rollTimer = 0;
+  const ROLL_DURATION = 2.1;
+  let groundWaitTimer = 0;
+  let perchIdleTimer = 0;
+
+  function pickRandomPerchIndex(excludeIndex) {
+    const candidates = [];
+    for (let i = 0; i < perchPositions.length; i++) {
+      if (i !== excludeIndex) candidates.push(i);
+    }
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  return {
+    id: 6,
+    name: '巨像の体力（フクロウ型・翼幅 約58m）',
+    groundMat: mats.ground,
+    groundHint: '状態：地上（フクロウ型巨像が止まっている緑の柱をよじ登り、飛び乗ってください）',
+    group,
+    parts,
+    weakPoints,
+
+    reset(playerGroup, camera) {
+      owlState = 'perched';
+      currentPerchIndex = Math.floor(Math.random() * perchPositions.length);
+      const startPerch = perchPositions[currentPerchIndex];
+      rollTimer = 0;
+      groundWaitTimer = 0;
+      perchIdleTimer = 0;
+
+      playerGroup.position.set(startPerch.x, 0, startPerch.z + 13);
+      owlColossus.position.set(startPerch.x, startPerch.y + 0.2, startPerch.z);
+      owlColossus.rotation.set(0, 0, 0);
+      owlRollPivot.rotation.set(0, 0, 0);
+      owlHeadPivot.rotation.set(0, 0, 0);
+      owlLeftWingPivot.rotation.set(0, 0, -0.55);
+      owlRightWingPivot.rotation.set(0, 0, 0.55);
+      camera.position.set(startPerch.x, 7, startPerch.z + 28);
+    },
+
+    onPlayerTouch(mesh, ctx) {
+      if (mesh && mesh.userData.isOwlPart && owlState === 'perched') {
+        owlState = 'takingOff';
+        perchIdleTimer = 0;
+        flightAngle = Math.atan2(owlColossus.position.x, owlColossus.position.z);
+        ctx.setAlert('フクロウ型巨像が静かに飛び立った！しがみつけ！', '#1a5c38');
+      }
+    },
+
+    onWeakPointHit(ctx) {
+      rollTimer = ROLL_DURATION;
+      if (owlState === 'perched') owlState = 'takingOff';
+      ctx.setAlert('⚠ フクロウ型巨像が急旋回ロールで暴れている！しがみつけ！', '#c0392b');
+    },
+
+    onDefeated() {
+      rollTimer = 0;
+    },
+
+    isShaking() {
+      return rollTimer > 0;
+    },
+
+    update(delta, time, ctx) {
+      const currentPerch = perchPositions[currentPerchIndex];
+
+      if (ctx.bossDefeated) {
+        owlColossus.position.y = THREE.MathUtils.lerp(owlColossus.position.y, 1.5, delta * 0.8);
+        owlColossus.rotation.x = THREE.MathUtils.lerp(owlColossus.rotation.x, 0.3, delta * 1.0);
+        owlRollPivot.rotation.z = THREE.MathUtils.lerp(owlRollPivot.rotation.z, 0.25, delta * 1.0);
+      } else if (owlState === 'perched') {
+        const breathe = Math.sin(time * 1.4);
+        owlColossus.position.set(currentPerch.x, currentPerch.y + 0.2 + breathe * 0.14, currentPerch.z);
+        owlLeftWingPivot.rotation.z = -0.55 + breathe * 0.05;
+        owlRightWingPivot.rotation.z = 0.55 - breathe * 0.05;
+        // フクロウらしく首を大きく左右に回して見渡す
+        owlHeadPivot.rotation.y = Math.sin(time * 0.9) * 0.75;
+
+        if (!ctx.isGrabbing && !ctx.standingMesh) {
+          perchIdleTimer += delta;
+          if (perchIdleTimer > 14.0) {
+            perchIdleTimer = 0;
+            currentPerchIndex = pickRandomPerchIndex(currentPerchIndex);
+            owlState = 'returning';
+            ctx.setAlert('フクロウ型巨像が別の柱へ飛び移っています...', '#1a5c38');
+          }
+        } else {
+          perchIdleTimer = 0;
+        }
+      } else if (owlState === 'takingOff') {
+        const flap = Math.sin(time * 4.4);
+        owlLeftWingPivot.rotation.z = flap * 0.52;
+        owlRightWingPivot.rotation.z = -flap * 0.52;
+        owlHeadPivot.rotation.y = THREE.MathUtils.lerp(owlHeadPivot.rotation.y, 0, delta * 4);
+
+        owlColossus.position.y += delta * 14;
+        owlColossus.translateZ(delta * 16);
+        owlColossus.rotation.x = THREE.MathUtils.lerp(owlColossus.rotation.x, -0.22, delta * 3);
+
+        if (owlColossus.position.y >= 54) {
+          owlState = 'gliding';
+          flightAngle = Math.atan2(owlColossus.position.x, owlColossus.position.z);
+          ctx.setAlert('', '#1a5c38');
+        }
+      } else if (owlState === 'gliding') {
+        const orbitRadius = 86;
+        flightAngle -= delta * 0.22; // 鳥型とは逆回りの優雅な滑空
+
+        const targetX = Math.sin(flightAngle) * orbitRadius;
+        const targetZ = Math.cos(flightAngle) * orbitRadius;
+        const targetY = 56 + Math.sin(time * 0.7) * 7;
+
+        owlColossus.position.x = THREE.MathUtils.lerp(owlColossus.position.x, targetX, delta * 1.7);
+        owlColossus.position.z = THREE.MathUtils.lerp(owlColossus.position.z, targetZ, delta * 1.7);
+        owlColossus.position.y = THREE.MathUtils.lerp(owlColossus.position.y, targetY, delta * 1.7);
+
+        owlColossus.rotation.y = helpers.lerpAngle(owlColossus.rotation.y, flightAngle - Math.PI / 2, delta * 3);
+        owlColossus.rotation.x = THREE.MathUtils.lerp(owlColossus.rotation.x, 0, delta * 2);
+
+        const flapFreq = (rollTimer > 0) ? 7.0 : 2.1;
+        const flap = Math.sin(time * flapFreq);
+        owlLeftWingPivot.rotation.z = flap * 0.36;
+        owlRightWingPivot.rotation.z = -flap * 0.36;
+        owlHeadPivot.rotation.y = Math.sin(time * 1.2) * 0.25;
+
+        if (!ctx.isGrabbing && !ctx.standingMesh && ctx.isGrounded) {
+          groundWaitTimer += delta;
+          if (groundWaitTimer > 3.0) {
+            currentPerchIndex = pickRandomPerchIndex(currentPerchIndex);
+            owlState = 'returning';
+            groundWaitTimer = 0;
+            ctx.setAlert('フクロウ型巨像が別の柱へ向かっています...', '#1a5c38');
+          }
+        } else {
+          groundWaitTimer = 0;
+        }
+      } else if (owlState === 'returning') {
+        const flap = Math.sin(time * 3.2);
+        owlLeftWingPivot.rotation.z = flap * 0.38;
+        owlRightWingPivot.rotation.z = -flap * 0.38;
+        owlHeadPivot.rotation.y = THREE.MathUtils.lerp(owlHeadPivot.rotation.y, 0, delta * 3);
+
+        const targetPos = new THREE.Vector3(currentPerch.x, currentPerch.y + 0.2, currentPerch.z);
+        const dx = targetPos.x - owlColossus.position.x;
+        const dz = targetPos.z - owlColossus.position.z;
+        const horizDist = Math.hypot(dx, dz);
+
+        const desiredY = targetPos.y + Math.min(horizDist * 0.35, 18);
+        const moveTarget = new THREE.Vector3(targetPos.x, desiredY, targetPos.z);
+
+        owlColossus.position.lerp(moveTarget, delta * 1.4);
+        if (horizDist > 2.0) {
+          const targetYaw = Math.atan2(dx, dz);
+          owlColossus.rotation.y = helpers.lerpAngle(owlColossus.rotation.y, targetYaw, delta * 3.0);
+        }
+        owlColossus.rotation.x = THREE.MathUtils.lerp(owlColossus.rotation.x, 0, delta * 2);
+
+        if (owlColossus.position.distanceTo(targetPos) < 1.5) {
+          owlState = 'perched';
+          perchIdleTimer = 0;
+          owlColossus.position.copy(targetPos);
+          owlColossus.rotation.x = 0;
+          ctx.setAlert('フクロウ型巨像が柱に止まった！登って飛び乗ろう！', '#1a5c38');
+        }
+      }
+
+      // 目的以外の柱を絶対にすり抜けないガード
+      if (!ctx.bossDefeated && owlState !== 'perched') {
+        const ignoreIdx = (owlState === 'returning') ? currentPerchIndex : -1;
+        helpers.resolveFlyingPillars(owlColossus.position, 22, pillarObstacles, ignoreIdx);
+      }
+
+      // 360度横回転ロール
+      if (rollTimer > 0) {
+        rollTimer = Math.max(0, rollTimer - delta);
+        const progress = 1 - (rollTimer / ROLL_DURATION);
+        owlRollPivot.rotation.z = -progress * Math.PI * 2;
+
+        if (ctx.standingMesh && ctx.standingMesh.userData.isOwlPart) {
+          const flingDir = new THREE.Vector3(Math.cos(time * 12), 0.65, Math.sin(time * 12)).normalize();
+          ctx.flingPlayer(flingDir, 18, '状態：【回転で振り落とされた！】R1/R2(Shift)でしがみついて！');
+        }
+
+        if (rollTimer === 0) {
+          owlRollPivot.rotation.z = 0;
+          ctx.setAlert('', '#c0392b');
+        }
+      } else {
+        owlRollPivot.rotation.z = THREE.MathUtils.lerp(owlRollPivot.rotation.z, 0, delta * 5);
+      }
+
+      owlColossus.updateMatrixWorld(true);
+    }
+  };
+};

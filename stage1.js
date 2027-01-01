@@ -1,4 +1,4 @@
-window.createStage1 = function (scene, mats, makePart) {
+window.createStage1 = function (scene, mats, makePart, helpers) {
   const group = new THREE.Group();
   const parts = [];
   scene.add(group);
@@ -17,52 +17,68 @@ window.createStage1 = function (scene, mats, makePart) {
   colossus.add(leftLegPivot);
   makePart(7.5, 24, 8.5, 0, -12, 0, mats.fur, leftLegPivot, parts, { isColossusPart: true });
 
-  // 胴体・頭部・弱点
+  // 胴体・頭部・弱点（3か所）
   const torsoPivot = new THREE.Group();
   torsoPivot.position.set(0, 24, 0);
   colossus.add(torsoPivot);
   makePart(20, 22, 13, 0, 11, 0, mats.fur, torsoPivot, parts, { isColossusPart: true });
   makePart(8.5, 8.5, 10, 0, 26.25, 1.5, mats.stone, torsoPivot, parts, { isColossusPart: true });
-  const weakPoint = makePart(4.2, 0.45, 4.2, 0, 30.7, 1.5, mats.weakPoint, torsoPivot, null);
+
+  const weakBack = makePart(4.6, 4.6, 0.45, 0, 12.5, -6.7, mats.weakPoint, torsoPivot, null);
+  const weakHead = makePart(4.2, 0.45, 4.2, 0, 30.7, 1.5, mats.weakPoint, torsoPivot, null);
 
   // 両腕
   const rightArmPivot = new THREE.Group();
   rightArmPivot.position.set(-14, 19.5, 0);
   torsoPivot.add(rightArmPivot);
   makePart(5.5, 30, 6.5, 0, -12, 0, mats.fur, rightArmPivot, parts, { isColossusPart: true });
+  const weakArm = makePart(0.45, 4.6, 4.6, -2.95, -5.0, 0, mats.weakPoint, rightArmPivot, null);
 
   const leftArmPivot = new THREE.Group();
   leftArmPivot.position.set(14, 19.5, 0);
   torsoPivot.add(leftArmPivot);
   makePart(5.5, 30, 6.5, 0, -12, 0, mats.stone, leftArmPivot, parts, { isColossusPart: true });
 
-  // 登って巨像に飛び乗れる周囲の柱（内周：巨像の歩行ルート付近）
+  const weakPoints = [
+    { mesh: weakBack, label: '背中' },
+    { mesh: weakArm, label: '右腕' },
+    { mesh: weakHead, label: '頭頂' }
+  ];
+
+  // 柱の当たり判定リスト（巨像のすり抜け防止用）
+  const pillarObstacles = [];
+
+  // 登って巨像に飛び乗れる周囲の柱（巨像と重ならない間隔で配置）
   const innerPillars = [
-    { x: -24, z: -20, h: 28 },
-    { x: 24, z: -20, h: 32 },
-    { x: -30, z: -55, h: 34 },
-    { x: 30, z: -55, h: 26 },
-    { x: -18, z: 18, h: 24 },
-    { x: 22, z: 16, h: 30 },
-    { x: 58, z: -38, h: 32 },
-    { x: 64, z: 2, h: 28 },
-    { x: 96, z: -20, h: 34 },
-    { x: 60, z: -80, h: 30 }
+    { x: -32, z: -16, h: 28 },
+    { x: 32, z: -16, h: 32 },
+    { x: -38, z: -64, h: 34 },
+    { x: 38, z: -64, h: 26 },
+    { x: -24, z: 26, h: 24 },
+    { x: 26, z: 24, h: 30 },
+    { x: 74, z: -42, h: 32 },
+    { x: 78, z: 10, h: 28 },
+    { x: 108, z: -18, h: 34 },
+    { x: 66, z: -92, h: 30 }
   ];
   for (const p of innerPillars) {
     makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    // 登りやすい目印の蔦・苔帯（視覚装飾）
     makePart(6.7, 2.2, 6.7, p.x, p.h - 1.1, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
   }
 
   // 外周の柱（こちらも登れる）
   for (let i = 0; i < 20; i++) {
     const angle = (i / 20) * Math.PI * 2;
-    const radius = 105 + (i % 4) * 12;
+    const radius = 128 + (i % 4) * 12;
     const h = 25 + (i % 5) * 7;
-    makePart(5.5, h, 5.5, Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius, mats.stone, group, parts, { isPillar: true });
+    const px = Math.cos(angle) * radius;
+    const pz = Math.sin(angle) * radius;
+    makePart(5.5, h, 5.5, px, h / 2, pz, mats.stone, group, parts, { isPillar: true });
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(2.75, 2.75), height: h });
   }
 
+  const COLOSSUS_RADIUS = 17.5;
   let shakeOffTimer = 0;
 
   return {
@@ -72,7 +88,7 @@ window.createStage1 = function (scene, mats, makePart) {
     groundHint: '状態：地上（巨像の足や体毛、または周囲の柱をよじ登って飛び乗ってください）',
     group,
     parts,
-    weakPoint,
+    weakPoints,
 
     reset(playerGroup, camera) {
       shakeOffTimer = 0;
@@ -134,8 +150,17 @@ window.createStage1 = function (scene, mats, makePart) {
         torsoPivot.rotation.x = 0.05 + Math.abs(swing) * 0.035;
         torsoPivot.rotation.y = THREE.MathUtils.lerp(torsoPivot.rotation.y, 0, delta * 5);
 
-        colossus.rotation.y += delta * 0.035;
-        colossus.translateZ(delta * 2.2);
+        let desiredYaw = colossus.rotation.y + delta * 0.035;
+        const distFromCenter = Math.hypot(colossus.position.x, colossus.position.z);
+        if (distFromCenter > 95) {
+          desiredYaw = Math.atan2(-colossus.position.x, -colossus.position.z);
+        }
+        desiredYaw = helpers.avoidPillarsYaw(colossus.position, desiredYaw, COLOSSUS_RADIUS, pillarObstacles, 16);
+        colossus.rotation.y = helpers.lerpAngle(colossus.rotation.y, desiredYaw, delta * 2.2);
+        colossus.translateZ(delta * 2.4);
+
+        // 柱を絶対にすり抜けないハード押し戻し
+        helpers.resolveCirclePillars(colossus.position, COLOSSUS_RADIUS, pillarObstacles, 0, 1.5);
       }
 
       colossus.updateMatrixWorld(true);

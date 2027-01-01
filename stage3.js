@@ -1,31 +1,37 @@
-window.createStage3 = function (scene, mats, makePart) {
+window.createStage3 = function (scene, mats, makePart, helpers) {
   const group = new THREE.Group();
   const parts = [];
   group.visible = false;
   scene.add(group);
 
+  const pillarObstacles = [];
+
   // 周囲の登れる遺跡の柱（登って犬型巨像の背中に飛び乗れる）
   const ruinPillars = [
-    { x: -26, z: -18, h: 12 },
-    { x: 26, z: -18, h: 13 },
-    { x: -34, z: 20, h: 11 },
-    { x: 34, z: 20, h: 14 },
-    { x: 0, z: -46, h: 13 },
-    { x: 0, z: 42, h: 12 },
-    { x: -50, z: -4, h: 15 },
-    { x: 50, z: -4, h: 14 }
+    { x: -30, z: -20, h: 12 },
+    { x: 30, z: -20, h: 13 },
+    { x: -38, z: 24, h: 11 },
+    { x: 38, z: 24, h: 14 },
+    { x: 0, z: -52, h: 13 },
+    { x: 0, z: 48, h: 12 },
+    { x: -56, z: -4, h: 15 },
+    { x: 56, z: -4, h: 14 }
   ];
   for (const p of ruinPillars) {
     makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
     makePart(6.7, 1.5, 6.7, p.x, p.h - 0.75, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
   }
 
   // 外周の岩壁（装飾）
   for (let i = 0; i < 18; i++) {
     const angle = (i / 18) * Math.PI * 2;
-    const radius = 95 + (i % 3) * 14;
+    const radius = 98 + (i % 3) * 14;
     const h = 18 + (i % 4) * 8;
-    makePart(10, h, 8, Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius, mats.stone, group, null);
+    const px = Math.cos(angle) * radius;
+    const pz = Math.sin(angle) * radius;
+    makePart(10, h, 8, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(5, 4), height: h });
   }
 
   // 犬型巨像本体
@@ -41,8 +47,9 @@ window.createStage3 = function (scene, mats, makePart) {
   makePart(8.6, 2.2, 6.5, 0, 3.6, 4.5, mats.stone, bodyPivot, parts, { isDogPart: true });
   makePart(7.2, 5.2, 9.0, 0, 0.7, -5.2, mats.fur, bodyPivot, parts, { isDogPart: true });
 
-  // 弱点紋章（背中）
-  const weakPoint = makePart(4.0, 0.45, 3.2, 0, 4.3, -0.4, mats.weakPoint, bodyPivot, null);
+  // 弱点紋章（3か所：腰・背中中央・頭頂）
+  const weakHip = makePart(3.8, 0.45, 3.8, 0, 3.5, -5.2, mats.weakPoint, bodyPivot, null);
+  const weakBack = makePart(4.0, 0.45, 3.2, 0, 4.3, -0.4, mats.weakPoint, bodyPivot, null);
 
   // 首・頭部
   const headPivot = new THREE.Group();
@@ -54,6 +61,13 @@ window.createStage3 = function (scene, mats, makePart) {
   // 頭部装甲・マズル
   makePart(5.6, 4.6, 5.8, 0, 2.8, 5.0, mats.stone, headPivot, parts, { isDogPart: true });
   makePart(3.8, 3.0, 5.0, 0, 2.0, 9.4, mats.stone, headPivot, parts, { isDogPart: true });
+  const weakHead = makePart(3.2, 0.45, 3.4, 0, 5.3, 5.0, mats.weakPoint, headPivot, null);
+
+  const weakPoints = [
+    { mesh: weakHip, label: '腰' },
+    { mesh: weakBack, label: '背中中央' },
+    { mesh: weakHead, label: '頭頂' }
+  ];
   // 尖った耳（左右）
   makePart(1.3, 3.2, 1.6, -2.2, 5.8, 4.0, mats.stone, headPivot, null);
   makePart(1.3, 3.2, 1.6, 2.2, 5.8, 4.0, mats.stone, headPivot, null);
@@ -82,16 +96,11 @@ window.createStage3 = function (scene, mats, makePart) {
   const backLeftLeg = createLeg(3.3, 0, -6.4, mats.fur);
   const backRightLeg = createLeg(-3.3, 0, -6.4, mats.fur);
 
+  const DOG_RADIUS = 11.5;
   let aiState = 'patrol'; // 'patrol' | 'charge' | 'rest'
   let stateTimer = 0;
   let shakeOffTimer = 0;
   let targetYaw = 0;
-
-  function lerpAngle(current, target, t) {
-    let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
-    if (diff < -Math.PI) diff += Math.PI * 2;
-    return current + diff * t;
-  }
 
   return {
     id: 3,
@@ -100,7 +109,7 @@ window.createStage3 = function (scene, mats, makePart) {
     groundHint: '状態：地上（遺跡の柱から飛び乗るか、犬型巨像の足・尻尾にしがみつけ！）',
     group,
     parts,
-    weakPoint,
+    weakPoints,
 
     reset(playerGroup, camera) {
       aiState = 'patrol';
@@ -226,8 +235,12 @@ window.createStage3 = function (scene, mats, makePart) {
             targetYaw = orbitYaw;
           }
 
-          dogColossus.rotation.y = lerpAngle(dogColossus.rotation.y, targetYaw, delta * (isCharging ? 2.4 : 1.8));
+          targetYaw = helpers.avoidPillarsYaw(dogColossus.position, targetYaw, DOG_RADIUS, pillarObstacles, 16);
+          dogColossus.rotation.y = helpers.lerpAngle(dogColossus.rotation.y, targetYaw, delta * (isCharging ? 2.8 : 2.2));
           dogColossus.translateZ(delta * moveSpeed);
+
+          // 柱を絶対にすり抜けないハード押し戻し
+          helpers.resolveCirclePillars(dogColossus.position, DOG_RADIUS, pillarObstacles, 0, 1.5);
 
           // ギャロップ歩行アニメーション
           const phase = time * gallopFreq;

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>Three.js - ワンダと巨像（人型・鳥型・犬型・蛇型ステージ）</title>
+  <title>Three.js - ワンダと巨像（全8ステージ）</title>
   <style>
     body { margin: 0; overflow: hidden; background-color: #d8d3c8; font-family: sans-serif; }
     #info {
@@ -19,13 +19,13 @@
     }
     #stage-switcher {
       position: absolute; top: 15px; right: 15px;
-      display: flex; flex-direction: column; gap: 8px;
+      display: flex; flex-direction: column; gap: 6px;
     }
     .stage-btn {
-      padding: 9px 14px; font-size: 13px; font-weight: bold;
+      padding: 7px 12px; font-size: 12px; font-weight: bold;
       border: 2px solid #4a463f; border-radius: 6px; cursor: pointer;
       background: rgba(255, 255, 255, 0.85); color: #333;
-      transition: all 0.15s;
+      transition: all 0.15s; text-align: left;
     }
     .stage-btn:hover { background: #fff; }
     .stage-btn.active {
@@ -60,7 +60,7 @@
   <div id="info">
     <b>操作方法（キーボード / マウス）：</b><br>
     ・WASD / 矢印：移動・よじ登り ／ Space：ジャンプ<br>
-    ・<b>Shift</b>：しがみつき切替 ／ <b>Fキー</b>：針で刺す ／ <b>R</b>：リセット ／ <b>1〜4</b>：ステージ切替<br>
+    ・<b>Shift</b>：しがみつき切替 ／ <b>Fキー</b>：針で刺す ／ <b>R</b>：リセット ／ <b>1〜8</b>：ステージ切替<br>
     <b>操作方法（PS4コントローラー）：</b><br>
     ・左スティック：移動・よじ登り ／ 右スティック：カメラ回転<br>
     ・<b>× / △</b>：ジャンプ ／ <b>R1 / R2（押し続け）</b>：しがみつき<br>
@@ -74,6 +74,10 @@
     <button id="btn-stage-2" class="stage-btn">ステージ2：鳥型巨像</button>
     <button id="btn-stage-3" class="stage-btn">ステージ3：犬型巨像</button>
     <button id="btn-stage-4" class="stage-btn">ステージ4：蛇型巨像</button>
+    <button id="btn-stage-5" class="stage-btn">ステージ5：ワニ型巨像</button>
+    <button id="btn-stage-6" class="stage-btn">ステージ6：フクロウ型巨像</button>
+    <button id="btn-stage-7" class="stage-btn">ステージ7：キリン型巨像</button>
+    <button id="btn-stage-8" class="stage-btn">ステージ8：サメ型巨像（海）</button>
   </div>
 
   <div id="boss-hp-container">
@@ -93,6 +97,10 @@
   <script src="stage2.js"></script>
   <script src="stage3.js"></script>
   <script src="stage4.js"></script>
+  <script src="stage5.js"></script>
+  <script src="stage6.js"></script>
+  <script src="stage7.js"></script>
+  <script src="stage8.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

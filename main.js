@@ -4,12 +4,10 @@
   const bossNameEl = document.getElementById('boss-name');
   const bossHpBar = document.getElementById('boss-hp-bar');
   const bossAlertEl = document.getElementById('boss-alert');
-  const stageButtons = {
-    1: document.getElementById('btn-stage-1'),
-    2: document.getElementById('btn-stage-2'),
-    3: document.getElementById('btn-stage-3'),
-    4: document.getElementById('btn-stage-4')
-  };
+  const stageButtons = {};
+  for (let i = 1; i <= 8; i++) {
+    stageButtons[i] = document.getElementById(`btn-stage-${i}`);
+  }
 
   // 1. シーン・カメラ・レンダラー
   const scene = new THREE.Scene();
@@ -46,14 +44,23 @@
     stone: new THREE.MeshStandardMaterial({ color: 0x5c5852, roughness: 0.85 }),
     fur: new THREE.MeshStandardMaterial({ color: 0x264d32, roughness: 1.0 }),
     birdWing: new THREE.MeshStandardMaterial({ color: 0x3b4d44, roughness: 0.9 }),
+    owlFeather: new THREE.MeshStandardMaterial({ color: 0x6b5c4d, roughness: 0.95 }),
     beak: new THREE.MeshStandardMaterial({ color: 0x8c7b5c, roughness: 0.7 }),
     snakeScale: new THREE.MeshStandardMaterial({ color: 0x4f5649, roughness: 0.8 }),
+    crocScale: new THREE.MeshStandardMaterial({ color: 0x3c4a38, roughness: 0.82 }),
+    giraffeBody: new THREE.MeshStandardMaterial({ color: 0x9b7e4f, roughness: 0.88 }),
+    giraffeSpot: new THREE.MeshStandardMaterial({ color: 0x5a4228, roughness: 0.9 }),
+    sharkSkin: new THREE.MeshStandardMaterial({ color: 0x465b6b, roughness: 0.5, metalness: 0.15 }),
+    sharkBelly: new THREE.MeshStandardMaterial({ color: 0xc8d2d8, roughness: 0.65 }),
     eye: new THREE.MeshBasicMaterial({ color: 0xffaa22 }),
     weakPoint: new THREE.MeshBasicMaterial({ color: 0x00ffff }),
     ground: new THREE.MeshStandardMaterial({ color: 0x9c9484, roughness: 0.9 }),
     canyonGround: new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 0.92 }),
     sand: new THREE.MeshStandardMaterial({ color: 0xc8b58e, roughness: 0.95 }),
-    water: new THREE.MeshStandardMaterial({ color: 0x5f7d82, roughness: 0.35, metalness: 0.2 })
+    swamp: new THREE.MeshStandardMaterial({ color: 0x4e5c4a, roughness: 0.75, metalness: 0.1 }),
+    savanna: new THREE.MeshStandardMaterial({ color: 0xb59f6b, roughness: 0.92 }),
+    water: new THREE.MeshStandardMaterial({ color: 0x5f7d82, roughness: 0.35, metalness: 0.2 }),
+    ocean: new THREE.MeshStandardMaterial({ color: 0x1d4e6b, roughness: 0.25, metalness: 0.3 })
   };
 
   // 3. 地面
@@ -107,12 +114,101 @@
     return mesh;
   }
 
+  // 柱すり抜け防止＆共通ヘルパー（各ステージへ渡す）
+  const helpers = {
+    lerpAngle(current, target, t) {
+      let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return current + diff * t;
+    },
+
+    // 柱との接触を絶対に防ぐハード押し戻し（地上・水中・多関節用）
+    resolveCirclePillars(pos, entityRadius, pillars, entityY = 0, extraMargin = 1.2) {
+      let collided = false;
+      for (let iter = 0; iter < 2; iter++) {
+        for (const p of pillars) {
+          if (entityY > p.height + 2.5) continue;
+          const dx = pos.x - p.x;
+          const dz = pos.z - p.z;
+          const minDist = entityRadius + p.radius + extraMargin;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq);
+            if (dist < 0.0001) {
+              pos.x += minDist;
+            } else {
+              const push = minDist - dist;
+              pos.x += (dx / dist) * push;
+              pos.z += (dz / dist) * push;
+            }
+            collided = true;
+          }
+        }
+      }
+      return collided;
+    },
+
+    // 柱を避けるように進行方向を滑らかに補正するステアリング
+    avoidPillarsYaw(pos, desiredYaw, entityRadius, pillars, lookAhead = 18) {
+      let avoidX = 0;
+      let avoidZ = 0;
+      const fx = Math.sin(desiredYaw);
+      const fz = Math.cos(desiredYaw);
+
+      for (const p of pillars) {
+        const toX = p.x - pos.x;
+        const toZ = p.z - pos.z;
+        const dist = Math.hypot(toX, toZ);
+        const safeDist = entityRadius + p.radius + lookAhead;
+        if (dist < safeDist && dist > 0.01) {
+          const forwardDot = (toX * fx + toZ * fz) / dist;
+          if (forwardDot > -0.25) {
+            const strength = Math.pow(1 - dist / safeDist, 1.5) * 2.8;
+            avoidX -= (toX / dist) * strength;
+            avoidZ -= (toZ / dist) * strength;
+          }
+        }
+      }
+
+      if (avoidX === 0 && avoidZ === 0) return desiredYaw;
+      return Math.atan2(fx + avoidX, fz + avoidZ);
+    },
+
+    // 飛行巨像が目的以外の柱を絶対にすり抜けないための押し戻し＋上昇回避
+    resolveFlyingPillars(pos, entityRadius, pillars, ignoreIndex = -1) {
+      for (let i = 0; i < pillars.length; i++) {
+        if (i === ignoreIndex) continue;
+        const p = pillars[i];
+        if (pos.y > p.height + 5.0) continue;
+        const dx = pos.x - p.x;
+        const dz = pos.z - p.z;
+        const minDist = entityRadius + p.radius + 2.5;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < minDist * minDist) {
+          const dist = Math.sqrt(distSq);
+          if (dist < 0.0001) {
+            pos.x += minDist;
+          } else {
+            const push = minDist - dist;
+            pos.x += (dx / dist) * push;
+            pos.z += (dz / dist) * push;
+          }
+          pos.y = Math.max(pos.y, p.height + 3.0);
+        }
+      }
+    }
+  };
+
   // 5. 各ステージの生成
   const stages = {
-    1: window.createStage1(scene, mats, makePart),
-    2: window.createStage2(scene, mats, makePart),
-    3: window.createStage3(scene, mats, makePart),
-    4: window.createStage4(scene, mats, makePart)
+    1: window.createStage1(scene, mats, makePart, helpers),
+    2: window.createStage2(scene, mats, makePart, helpers),
+    3: window.createStage3(scene, mats, makePart, helpers),
+    4: window.createStage4(scene, mats, makePart, helpers),
+    5: window.createStage5(scene, mats, makePart, helpers),
+    6: window.createStage6(scene, mats, makePart, helpers),
+    7: window.createStage7(scene, mats, makePart, helpers),
+    8: window.createStage8(scene, mats, makePart, helpers)
   };
   const TOTAL_STAGES = Object.keys(stages).length;
   let activeStage = stages[1];
@@ -133,8 +229,10 @@
 
   let stabTimer = 0;
   const STAB_DURATION = 0.45;
-  const bossMaxHp = 100;
+  const bossMaxHp = 150; // 弱点3か所 × 各50（2回刺すと次の弱点へ移行）
+  const STAB_DAMAGE = 25;
   let bossHp = bossMaxHp;
+  let activeWeakIndex = 0;
   let bossDefeated = false;
   let weakFlashTimer = 0;
 
@@ -163,8 +261,37 @@
     if (color) bossAlertEl.style.color = color;
   }
 
+  function getActiveWeakPointEntry() {
+    if (activeStage.weakPoints && activeStage.weakPoints.length > 0) {
+      return activeStage.weakPoints[Math.min(activeWeakIndex, activeStage.weakPoints.length - 1)];
+    }
+    return { mesh: activeStage.weakPoint, label: '弱点' };
+  }
+
+  function updateWeakPointsVisibility() {
+    if (!activeStage.weakPoints) return;
+    activeStage.weakPoints.forEach((wp, idx) => {
+      wp.mesh.visible = !bossDefeated && (idx === activeWeakIndex);
+    });
+  }
+
+  function updateBossNameUI() {
+    if (activeStage.weakPoints && activeStage.weakPoints.length > 0) {
+      const total = activeStage.weakPoints.length;
+      if (bossDefeated) {
+        bossNameEl.textContent = `${activeStage.name}【撃破！】`;
+      } else {
+        const entry = getActiveWeakPointEntry();
+        bossNameEl.textContent = `${activeStage.name}｜弱点 ${activeWeakIndex + 1}/${total}（${entry.label}）`;
+      }
+    } else {
+      bossNameEl.textContent = activeStage.name;
+    }
+  }
+
   function updateBossHpUI() {
     bossHpBar.style.width = Math.max(0, bossHp / bossMaxHp) * 100 + '%';
+    updateBossNameUI();
   }
 
   function detachToWorld() {
@@ -221,9 +348,11 @@
     velocity.set(0, 0, 0);
     isGrounded = true;
     bossHp = bossMaxHp;
+    activeWeakIndex = 0;
     bossDefeated = false;
     weakFlashTimer = 0;
     mats.weakPoint.color.setHex(0x00ffff);
+    updateWeakPointsVisibility();
     updateBossHpUI();
     setAlert('', '#c0392b');
 
@@ -266,24 +395,40 @@
     if (stabTimer > 0 || bossDefeated) return;
     stabTimer = STAB_DURATION;
 
+    const activeWp = getActiveWeakPointEntry();
+    if (!activeWp || !activeWp.mesh) return;
+
     const playerWorld = new THREE.Vector3();
     const weakWorld = new THREE.Vector3();
     playerGroup.getWorldPosition(playerWorld);
     playerWorld.y += PLAYER_HALF_H;
-    activeStage.weakPoint.getWorldPosition(weakWorld);
+    activeWp.mesh.getWorldPosition(weakWorld);
 
-    if (playerWorld.distanceTo(weakWorld) < 4.8) {
-      bossHp = Math.max(0, bossHp - 25);
-      updateBossHpUI();
+    if (playerWorld.distanceTo(weakWorld) < 5.0) {
+      bossHp = Math.max(0, bossHp - STAB_DAMAGE);
       weakFlashTimer = 0.45;
 
       if (bossHp <= 0) {
         bossDefeated = true;
+        updateWeakPointsVisibility();
+        updateBossHpUI();
         activeStage.onDefeated();
         mats.weakPoint.color.setHex(0x333333);
         setAlert('巨像を撃破した！（Rキー / OPTIONSでリスタート）', '#1a5c38');
       } else {
+        const totalWp = activeStage.weakPoints ? activeStage.weakPoints.length : 1;
+        const hpPerWp = bossMaxHp / totalWp;
+        const nextIndex = Math.min(totalWp - 1, Math.floor((bossMaxHp - bossHp) / hpPerWp));
+        const movedToNext = nextIndex > activeWeakIndex;
+        activeWeakIndex = nextIndex;
+        updateWeakPointsVisibility();
+        updateBossHpUI();
+
         activeStage.onWeakPointHit(getStageContext());
+        if (movedToNext) {
+          const nextEntry = getActiveWeakPointEntry();
+          setAlert(`弱点${activeWeakIndex}を破壊！次の弱点が「${nextEntry.label}」に現れた！`, '#d35400');
+        }
       }
     }
   }
@@ -294,10 +439,10 @@
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) toggleGrab();
     if (e.code === 'KeyF' && !e.repeat) doStab();
     if (e.code === 'KeyR' && !e.repeat) resetGame();
-    if (e.code === 'Digit1' && !e.repeat) switchStage(1);
-    if (e.code === 'Digit2' && !e.repeat) switchStage(2);
-    if (e.code === 'Digit3' && !e.repeat) switchStage(3);
-    if (e.code === 'Digit4' && !e.repeat) switchStage(4);
+    if (e.code.startsWith('Digit') && !e.repeat) {
+      const num = parseInt(e.code.slice(5), 10);
+      if (num >= 1 && num <= TOTAL_STAGES) switchStage(num);
+    }
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 

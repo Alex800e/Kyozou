@@ -1,34 +1,38 @@
-window.createStage2 = function (scene, mats, makePart) {
+window.createStage2 = function (scene, mats, makePart, helpers) {
   const group = new THREE.Group();
   const parts = [];
   group.visible = false;
   scene.add(group);
 
-  // 鳥がランダムに止まる複数の石柱（すべて登れる）
+  const pillarObstacles = [];
+
+  // 鳥がランダムに止まる複数の石柱（翼が隣の柱に絶対に干渉しない間隔で配置）
   const perchPositions = [
-    new THREE.Vector3(0, 22, -22),
-    new THREE.Vector3(40, 20, -14),
-    new THREE.Vector3(-40, 24, -18),
-    new THREE.Vector3(30, 23, -56),
-    new THREE.Vector3(-32, 19, -54),
-    new THREE.Vector3(0, 25, 28)
+    new THREE.Vector3(0, 22, -48),
+    new THREE.Vector3(58, 20, -18),
+    new THREE.Vector3(-58, 24, -18),
+    new THREE.Vector3(46, 23, 46),
+    new THREE.Vector3(-46, 19, 46),
+    new THREE.Vector3(0, 25, 0)
   ];
-  const perchPillars = [];
   for (let i = 0; i < perchPositions.length; i++) {
     const pos = perchPositions[i];
-    const pillar = makePart(8, pos.y, 8, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
+    makePart(8, pos.y, 8, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
       isPillar: true,
       perchIndex: i
     });
-    perchPillars.push(pillar);
+    pillarObstacles.push({ x: pos.x, z: pos.z, radius: Math.hypot(4, 4), height: pos.y });
   }
 
   // 周囲の湖上の石柱
   for (let i = 0; i < 14; i++) {
     const angle = (i / 14) * Math.PI * 2;
-    const radius = 85 + (i % 3) * 35;
-    const h = 26 + (i % 4) * 12;
-    makePart(6.5, h, 6.5, Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius, mats.stone, group, null);
+    const radius = 128 + (i % 3) * 28;
+    const h = 26 + (i % 4) * 10;
+    const px = Math.cos(angle) * radius;
+    const pz = Math.sin(angle) * radius;
+    makePart(6.5, h, 6.5, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(3.25, 3.25), height: h });
   }
 
   // 鳥型巨像本体
@@ -44,8 +48,9 @@ window.createStage2 = function (scene, mats, makePart) {
   makePart(2.8, 2.2, 6, 0, 4.5, 20, mats.beak, birdRollPivot, parts, { isBirdPart: true });
   makePart(9, 1.5, 14, 0, 2.2, -18, mats.fur, birdRollPivot, parts, { isBirdPart: true });
 
-  // 弱点紋章（背中）
-  const weakPoint = makePart(4.5, 0.45, 5.5, 0, 6.25, 0, mats.weakPoint, birdRollPivot, null);
+  // 弱点紋章（3か所：背中・左翼・尾羽）
+  const weakBack = makePart(4.5, 0.45, 5.5, 0, 6.25, 0, mats.weakPoint, birdRollPivot, null);
+  const weakTail = makePart(4.5, 0.45, 4.5, 0, 3.15, -16.0, mats.weakPoint, birdRollPivot, null);
 
   // 左翼
   const birdLeftWingPivot = new THREE.Group();
@@ -53,6 +58,7 @@ window.createStage2 = function (scene, mats, makePart) {
   birdRollPivot.add(birdLeftWingPivot);
   makePart(28, 1.8, 11, 14, 0, 0, mats.birdWing, birdLeftWingPivot, parts, { isBirdPart: true });
   makePart(14, 2.0, 7, 7, 0.2, 1, mats.fur, birdLeftWingPivot, parts, { isBirdPart: true });
+  const weakWing = makePart(5.2, 0.45, 4.5, 13.0, 1.15, 0, mats.weakPoint, birdLeftWingPivot, null);
 
   // 右翼
   const birdRightWingPivot = new THREE.Group();
@@ -60,6 +66,12 @@ window.createStage2 = function (scene, mats, makePart) {
   birdRollPivot.add(birdRightWingPivot);
   makePart(28, 1.8, 11, -14, 0, 0, mats.birdWing, birdRightWingPivot, parts, { isBirdPart: true });
   makePart(14, 2.0, 7, -7, 0.2, 1, mats.fur, birdRightWingPivot, parts, { isBirdPart: true });
+
+  const weakPoints = [
+    { mesh: weakBack, label: '背中' },
+    { mesh: weakWing, label: '左翼' },
+    { mesh: weakTail, label: '尾羽の付け根' }
+  ];
 
   let birdState = 'perched'; // 'perched' | 'takingOff' | 'flying' | 'returning'
   let currentPerchIndex = 0;
@@ -90,7 +102,7 @@ window.createStage2 = function (scene, mats, makePart) {
     groundHint: '状態：地上（鳥が止まっている緑の柱をよじ登り、飛び乗ってください）',
     group,
     parts,
-    weakPoint,
+    weakPoints,
 
     reset(playerGroup, camera) {
       birdState = 'perched';
@@ -232,6 +244,12 @@ window.createStage2 = function (scene, mats, makePart) {
           birdColossus.rotation.x = 0;
           ctx.setAlert('鳥型巨像が柱に止まった！登って飛び乗ろう！', '#1a5c38');
         }
+      }
+
+      // 目的以外の柱を絶対にすり抜けないガード
+      if (!ctx.bossDefeated && birdState !== 'perched') {
+        const ignoreIdx = (birdState === 'returning') ? currentPerchIndex : -1;
+        helpers.resolveFlyingPillars(birdColossus.position, 22, pillarObstacles, ignoreIdx);
       }
 
       // 360度横回転（バレルロール）

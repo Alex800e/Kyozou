@@ -1,38 +1,46 @@
-window.createStage4 = function (scene, mats, makePart) {
+window.createStage4 = function (scene, mats, makePart, helpers) {
   const group = new THREE.Group();
   const parts = [];
   group.visible = false;
   scene.add(group);
 
-  // 砂漠の登れる岩柱（登って上から蛇型巨像の背中に飛び乗ることもできる）
+  const pillarObstacles = [];
+
+  // 砂漠の登れる岩柱（蛇のうねり帯の内側・外側に配置＋ハード押し戻しで絶対にすり抜けない）
   const desertPillars = [
-    { x: 0, z: -58, h: 15 },
-    { x: 52, z: -30, h: 16 },
-    { x: -52, z: -30, h: 14 },
-    { x: 56, z: 32, h: 15 },
-    { x: -56, z: 32, h: 16 },
-    { x: 0, z: 58, h: 14 },
-    { x: 24, z: 0, h: 12 },
-    { x: -24, z: 0, h: 13 }
+    { x: 0, z: -24, h: 15 },
+    { x: 24, z: 0, h: 14 },
+    { x: -24, z: 0, h: 14 },
+    { x: 0, z: 24, h: 13 },
+    { x: 64, z: -64, h: 16 },
+    { x: -64, z: -64, h: 15 },
+    { x: 64, z: 64, h: 16 },
+    { x: -64, z: 64, h: 15 }
   ];
   for (const p of desertPillars) {
     makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
     makePart(6.7, 1.5, 6.7, p.x, p.h - 0.75, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
   }
 
   // 外周の砂漠の岩山（装飾）
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2;
-    const radius = 120 + (i % 3) * 18;
+    const radius = 122 + (i % 3) * 18;
     const h = 22 + (i % 4) * 10;
-    makePart(14, h, 10, Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius, mats.stone, group, null);
+    const px = Math.cos(angle) * radius;
+    const pz = Math.sin(angle) * radius;
+    makePart(14, h, 10, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(7, 5), height: h });
   }
 
   // 蛇型巨像（多関節セグメント構造・全長約95m）
   const NUM_SEGMENTS = 15;
   const SEG_SPACING = 6.2;
   const segments = [];
-  let weakPoint = null;
+  let weakTail = null;
+  let weakMid = null;
+  let weakNeck = null;
 
   for (let i = 0; i < NUM_SEGMENTS; i++) {
     const segGroup = new THREE.Group();
@@ -62,14 +70,24 @@ window.createStage4 = function (scene, mats, makePart) {
       // 背中の体毛（登って頭側へ走れる）
       makePart(width * 0.86, height * 0.42, depth + 0.3, 0, height * 0.34, 0, mats.fur, segGroup, parts, { isSnakePart: true });
 
-      // 弱点紋章（首元の背中：セグメント2）
-      if (i === 2) {
-        weakPoint = makePart(4.0, 0.45, 4.8, 0, height * 0.58 + 0.2, 0, mats.weakPoint, segGroup, null);
+      // 弱点紋章（3か所：尾寄り・胴体中央・首元）
+      if (i === 10) {
+        weakTail = makePart(width * 0.8, 0.45, 4.2, 0, height * 0.58 + 0.2, 0, mats.weakPoint, segGroup, null);
+      } else if (i === 6) {
+        weakMid = makePart(width * 0.8, 0.45, 4.6, 0, height * 0.58 + 0.2, 0, mats.weakPoint, segGroup, null);
+      } else if (i === 2) {
+        weakNeck = makePart(4.0, 0.45, 4.8, 0, height * 0.58 + 0.2, 0, mats.weakPoint, segGroup, null);
       }
     }
 
-    segments.push({ group: segGroup, height });
+    segments.push({ group: segGroup, height, radius: Math.max(width, depth) * 0.55 });
   }
+
+  const weakPoints = [
+    { mesh: weakTail, label: '尾寄り' },
+    { mesh: weakMid, label: '胴体中央' },
+    { mesh: weakNeck, label: '首元' }
+  ];
 
   let headDist = 0;
   let shakeOffTimer = 0;
@@ -100,6 +118,10 @@ window.createStage4 = function (scene, mats, makePart) {
       getSnakePoint(s, tmpPos);
       getSnakePoint(s + 1.2, tmpAhead);
 
+      // 各節ごとに柱を絶対にすり抜けないハード押し戻し
+      helpers.resolveCirclePillars(tmpPos, segments[i].radius, pillarObstacles, tmpPos.y, 1.2);
+      helpers.resolveCirclePillars(tmpAhead, segments[i].radius, pillarObstacles, tmpAhead.y, 1.2);
+
       const seg = segments[i].group;
       seg.position.copy(tmpPos);
       seg.lookAt(tmpAhead);
@@ -117,7 +139,7 @@ window.createStage4 = function (scene, mats, makePart) {
     groundHint: '状態：地上（うねる蛇型巨像の低い部分にしがみつくか、岩柱から背中に飛び乗れ！）',
     group,
     parts,
-    weakPoint,
+    weakPoints,
 
     reset(playerGroup, camera) {
       headDist = 314;
