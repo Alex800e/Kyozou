@@ -4,15 +4,29 @@ window.createStage2 = function (scene, mats, makePart) {
   group.visible = false;
   scene.add(group);
 
-  // 鳥がとまる中央の石柱
-  const PERCH_HEIGHT = 22;
-  const perchPos = new THREE.Vector3(0, PERCH_HEIGHT, -22);
-  makePart(8, PERCH_HEIGHT, 8, perchPos.x, PERCH_HEIGHT / 2, perchPos.z, mats.fur, group, parts, { isPillar: true });
+  // 鳥がランダムに止まる複数の石柱（すべて登れる）
+  const perchPositions = [
+    new THREE.Vector3(0, 22, -22),
+    new THREE.Vector3(40, 20, -14),
+    new THREE.Vector3(-40, 24, -18),
+    new THREE.Vector3(30, 23, -56),
+    new THREE.Vector3(-32, 19, -54),
+    new THREE.Vector3(0, 25, 28)
+  ];
+  const perchPillars = [];
+  for (let i = 0; i < perchPositions.length; i++) {
+    const pos = perchPositions[i];
+    const pillar = makePart(8, pos.y, 8, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
+      isPillar: true,
+      perchIndex: i
+    });
+    perchPillars.push(pillar);
+  }
 
   // 周囲の湖上の石柱
   for (let i = 0; i < 14; i++) {
     const angle = (i / 14) * Math.PI * 2;
-    const radius = 75 + (i % 3) * 35;
+    const radius = 85 + (i % 3) * 35;
     const h = 26 + (i % 4) * 12;
     makePart(6.5, h, 6.5, Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius, mats.stone, group, null);
   }
@@ -48,36 +62,58 @@ window.createStage2 = function (scene, mats, makePart) {
   makePart(14, 2.0, 7, -7, 0.2, 1, mats.fur, birdRightWingPivot, parts, { isBirdPart: true });
 
   let birdState = 'perched'; // 'perched' | 'takingOff' | 'flying' | 'returning'
+  let currentPerchIndex = 0;
   let birdFlightAngle = 0;
   let birdRollTimer = 0;
   const BIRD_ROLL_DURATION = 2.0;
   let birdGroundWaitTimer = 0;
+  let perchIdleTimer = 0;
+
+  function pickRandomPerchIndex(excludeIndex) {
+    const candidates = [];
+    for (let i = 0; i < perchPositions.length; i++) {
+      if (i !== excludeIndex) candidates.push(i);
+    }
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  function lerpAngle(current, target, t) {
+    let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return current + diff * t;
+  }
 
   return {
     id: 2,
     name: '巨像の体力（鳥型・翼幅 約64m）',
     groundMat: mats.water,
-    groundHint: '状態：地上（緑の柱をよじ登り、鳥型巨像に乗ってください）',
+    groundHint: '状態：地上（鳥が止まっている緑の柱をよじ登り、飛び乗ってください）',
     group,
     parts,
     weakPoint,
 
     reset(playerGroup, camera) {
       birdState = 'perched';
+      currentPerchIndex = Math.floor(Math.random() * perchPositions.length);
+      const startPerch = perchPositions[currentPerchIndex];
       birdRollTimer = 0;
       birdGroundWaitTimer = 0;
-      playerGroup.position.set(0, 0, -10);
-      birdColossus.position.set(perchPos.x, perchPos.y + 0.2, perchPos.z);
+      perchIdleTimer = 0;
+
+      // プレイヤーは最初の止まり木の手前に配置
+      playerGroup.position.set(startPerch.x, 0, startPerch.z + 12);
+      birdColossus.position.set(startPerch.x, startPerch.y + 0.2, startPerch.z);
       birdColossus.rotation.set(0, 0, 0);
       birdRollPivot.rotation.set(0, 0, 0);
       birdLeftWingPivot.rotation.set(0, 0, -0.35);
       birdRightWingPivot.rotation.set(0, 0, 0.35);
-      camera.position.set(0, 6, 4);
+      camera.position.set(startPerch.x, 6, startPerch.z + 26);
     },
 
     onPlayerTouch(mesh, ctx) {
       if (mesh && mesh.userData.isBirdPart && birdState === 'perched') {
         birdState = 'takingOff';
+        perchIdleTimer = 0;
         birdFlightAngle = Math.atan2(birdColossus.position.x, birdColossus.position.z);
         ctx.setAlert('鳥型巨像が飛び立った！振り落とされないようしがみつけ！', '#1a5c38');
       }
@@ -98,22 +134,37 @@ window.createStage2 = function (scene, mats, makePart) {
     },
 
     update(delta, time, ctx) {
+      const currentPerch = perchPositions[currentPerchIndex];
+
       if (ctx.bossDefeated) {
         birdColossus.position.y = THREE.MathUtils.lerp(birdColossus.position.y, 1.5, delta * 0.8);
         birdColossus.rotation.x = THREE.MathUtils.lerp(birdColossus.rotation.x, 0.35, delta * 1.0);
         birdRollPivot.rotation.z = THREE.MathUtils.lerp(birdRollPivot.rotation.z, 0.2, delta * 1.0);
       } else if (birdState === 'perched') {
         const breathe = Math.sin(time * 1.5);
-        birdColossus.position.set(perchPos.x, perchPos.y + 0.2 + breathe * 0.15, perchPos.z);
+        birdColossus.position.set(currentPerch.x, currentPerch.y + 0.2 + breathe * 0.15, currentPerch.z);
         birdLeftWingPivot.rotation.z = -0.35 + breathe * 0.06;
         birdRightWingPivot.rotation.z = 0.35 - breathe * 0.06;
+
+        // プレイヤーが登っていない状態が一定時間続いたら、ランダムに別の柱へ移動する
+        if (!ctx.isGrabbing && !ctx.standingMesh) {
+          perchIdleTimer += delta;
+          if (perchIdleTimer > 14.0) {
+            perchIdleTimer = 0;
+            currentPerchIndex = pickRandomPerchIndex(currentPerchIndex);
+            birdState = 'returning';
+            ctx.setAlert('鳥型巨像が別の柱へ飛び移っています...', '#1a5c38');
+          }
+        } else {
+          perchIdleTimer = 0;
+        }
       } else if (birdState === 'takingOff') {
         const flap = Math.sin(time * 5.0);
         birdLeftWingPivot.rotation.z = flap * 0.55;
         birdRightWingPivot.rotation.z = -flap * 0.55;
 
         birdColossus.position.y += delta * 14;
-        birdColossus.position.z += delta * 18;
+        birdColossus.translateZ(delta * 18);
         birdColossus.rotation.x = THREE.MathUtils.lerp(birdColossus.rotation.x, -0.25, delta * 3);
 
         if (birdColossus.position.y >= 50) {
@@ -134,7 +185,7 @@ window.createStage2 = function (scene, mats, makePart) {
         birdColossus.position.z = THREE.MathUtils.lerp(birdColossus.position.z, targetZ, delta * 1.8);
         birdColossus.position.y = THREE.MathUtils.lerp(birdColossus.position.y, targetY, delta * 1.8);
 
-        birdColossus.rotation.y = birdFlightAngle + Math.PI / 2;
+        birdColossus.rotation.y = lerpAngle(birdColossus.rotation.y, birdFlightAngle + Math.PI / 2, delta * 3);
         birdColossus.rotation.x = THREE.MathUtils.lerp(birdColossus.rotation.x, 0, delta * 2);
 
         const flapFreq = (birdRollTimer > 0) ? 7.5 : 2.6;
@@ -145,9 +196,10 @@ window.createStage2 = function (scene, mats, makePart) {
         if (!ctx.isGrabbing && !ctx.standingMesh && ctx.isGrounded) {
           birdGroundWaitTimer += delta;
           if (birdGroundWaitTimer > 3.0) {
+            currentPerchIndex = pickRandomPerchIndex(currentPerchIndex);
             birdState = 'returning';
             birdGroundWaitTimer = 0;
-            ctx.setAlert('鳥型巨像が柱の上に戻っています...', '#1a5c38');
+            ctx.setAlert('鳥型巨像が別の柱へ向かっています...', '#1a5c38');
           }
         } else {
           birdGroundWaitTimer = 0;
@@ -157,16 +209,28 @@ window.createStage2 = function (scene, mats, makePart) {
         birdLeftWingPivot.rotation.z = flap * 0.4;
         birdRightWingPivot.rotation.z = -flap * 0.4;
 
-        const targetPos = new THREE.Vector3(perchPos.x, perchPos.y + 0.2, perchPos.z);
-        birdColossus.position.lerp(targetPos, delta * 1.2);
-        birdColossus.rotation.y = THREE.MathUtils.lerp(birdColossus.rotation.y, 0, delta * 2);
+        const targetPos = new THREE.Vector3(currentPerch.x, currentPerch.y + 0.2, currentPerch.z);
+        const dx = targetPos.x - birdColossus.position.x;
+        const dz = targetPos.z - birdColossus.position.z;
+        const horizDist = Math.hypot(dx, dz);
+
+        // 水平距離がある間は少し高さを保ちつつ滑空し、近づいたら降下して止まる
+        const desiredY = targetPos.y + Math.min(horizDist * 0.35, 16);
+        const moveTarget = new THREE.Vector3(targetPos.x, desiredY, targetPos.z);
+
+        birdColossus.position.lerp(moveTarget, delta * 1.4);
+        if (horizDist > 2.0) {
+          const targetYaw = Math.atan2(dx, dz);
+          birdColossus.rotation.y = lerpAngle(birdColossus.rotation.y, targetYaw, delta * 3.0);
+        }
         birdColossus.rotation.x = THREE.MathUtils.lerp(birdColossus.rotation.x, 0, delta * 2);
 
-        if (birdColossus.position.distanceTo(targetPos) < 1.2) {
+        if (birdColossus.position.distanceTo(targetPos) < 1.5) {
           birdState = 'perched';
+          perchIdleTimer = 0;
           birdColossus.position.copy(targetPos);
-          birdColossus.rotation.set(0, 0, 0);
-          ctx.setAlert('', '#1a5c38');
+          birdColossus.rotation.x = 0;
+          ctx.setAlert('鳥型巨像が柱に止まった！登って飛び乗ろう！', '#1a5c38');
         }
       }
 

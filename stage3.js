@@ -1,0 +1,254 @@
+window.createStage3 = function (scene, mats, makePart) {
+  const group = new THREE.Group();
+  const parts = [];
+  group.visible = false;
+  scene.add(group);
+
+  // 周囲の登れる遺跡の柱（登って犬型巨像の背中に飛び乗れる）
+  const ruinPillars = [
+    { x: -26, z: -18, h: 12 },
+    { x: 26, z: -18, h: 13 },
+    { x: -34, z: 20, h: 11 },
+    { x: 34, z: 20, h: 14 },
+    { x: 0, z: -46, h: 13 },
+    { x: 0, z: 42, h: 12 },
+    { x: -50, z: -4, h: 15 },
+    { x: 50, z: -4, h: 14 }
+  ];
+  for (const p of ruinPillars) {
+    makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
+    makePart(6.7, 1.5, 6.7, p.x, p.h - 0.75, p.z, mats.fur, group, null);
+  }
+
+  // 外周の岩壁（装飾）
+  for (let i = 0; i < 18; i++) {
+    const angle = (i / 18) * Math.PI * 2;
+    const radius = 95 + (i % 3) * 14;
+    const h = 18 + (i % 4) * 8;
+    makePart(10, h, 8, Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius, mats.stone, group, null);
+  }
+
+  // 犬型巨像本体
+  const dogColossus = new THREE.Group();
+  group.add(dogColossus);
+
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.set(0, 8.2, 0);
+  dogColossus.add(bodyPivot);
+
+  // 胴体（前胸：体毛＋装甲、腰：体毛）
+  makePart(8.2, 6.2, 10.5, 0, 1.0, 3.2, mats.fur, bodyPivot, parts, { isDogPart: true });
+  makePart(8.6, 2.2, 6.5, 0, 3.6, 4.5, mats.stone, bodyPivot, parts, { isDogPart: true });
+  makePart(7.2, 5.2, 9.0, 0, 0.7, -5.2, mats.fur, bodyPivot, parts, { isDogPart: true });
+
+  // 弱点紋章（背中）
+  const weakPoint = makePart(4.0, 0.45, 3.2, 0, 4.3, -0.4, mats.weakPoint, bodyPivot, null);
+
+  // 首・頭部
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 2.2, 8.2);
+  bodyPivot.add(headPivot);
+
+  // 首のたてがみ
+  makePart(6.0, 5.0, 5.2, 0, 1.4, 1.6, mats.fur, headPivot, parts, { isDogPart: true });
+  // 頭部装甲・マズル
+  makePart(5.6, 4.6, 5.8, 0, 2.8, 5.0, mats.stone, headPivot, parts, { isDogPart: true });
+  makePart(3.8, 3.0, 5.0, 0, 2.0, 9.4, mats.stone, headPivot, parts, { isDogPart: true });
+  // 尖った耳（左右）
+  makePart(1.3, 3.2, 1.6, -2.2, 5.8, 4.0, mats.stone, headPivot, null);
+  makePart(1.3, 3.2, 1.6, 2.2, 5.8, 4.0, mats.stone, headPivot, null);
+  // 光る目（左右）
+  makePart(0.8, 0.8, 0.6, -2.0, 3.4, 7.9, mats.eye, headPivot, null);
+  makePart(0.8, 0.8, 0.6, 2.0, 3.4, 7.9, mats.eye, headPivot, null);
+
+  // 尻尾（掴みやすいように後方やや下向きに伸びる）
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 1.2, -9.4);
+  bodyPivot.add(tailPivot);
+  makePart(2.8, 2.8, 9.5, 0, -1.2, -4.4, mats.fur, tailPivot, parts, { isDogPart: true });
+
+  // 四肢（前脚左右・後脚左右）
+  function createLeg(x, y, z, mat) {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(x, y, z);
+    bodyPivot.add(legPivot);
+    makePart(3.0, 8.2, 3.4, 0, -4.1, 0, mat, legPivot, parts, { isDogPart: true });
+    makePart(3.4, 1.6, 4.4, 0, -7.4, 0.6, mats.stone, legPivot, parts, { isDogPart: true });
+    return legPivot;
+  }
+
+  const frontLeftLeg = createLeg(3.6, 0, 5.8, mats.stone);
+  const frontRightLeg = createLeg(-3.6, 0, 5.8, mats.stone);
+  const backLeftLeg = createLeg(3.3, 0, -6.4, mats.fur);
+  const backRightLeg = createLeg(-3.3, 0, -6.4, mats.fur);
+
+  let aiState = 'patrol'; // 'patrol' | 'charge' | 'rest'
+  let stateTimer = 0;
+  let shakeOffTimer = 0;
+  let targetYaw = 0;
+
+  function lerpAngle(current, target, t) {
+    let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return current + diff * t;
+  }
+
+  return {
+    id: 3,
+    name: '巨像の体力（犬型・全長 約24m）',
+    groundMat: mats.canyonGround,
+    groundHint: '状態：地上（遺跡の柱から飛び乗るか、犬型巨像の足・尻尾にしがみつけ！）',
+    group,
+    parts,
+    weakPoint,
+
+    reset(playerGroup, camera) {
+      aiState = 'patrol';
+      stateTimer = 0;
+      shakeOffTimer = 0;
+      targetYaw = 0;
+      playerGroup.position.set(0, 0, 18);
+      dogColossus.position.set(0, 0, -28);
+      dogColossus.rotation.set(0, 0, 0);
+      bodyPivot.position.set(0, 8.2, 0);
+      bodyPivot.rotation.set(0, 0, 0);
+      headPivot.rotation.set(0, 0, 0);
+      tailPivot.rotation.set(0.25, 0, 0);
+      camera.position.set(0, 6, 34);
+    },
+
+    onPlayerTouch(mesh, ctx) {
+      if (mesh && mesh.userData.isDogPart && aiState === 'rest') {
+        aiState = 'charge';
+        stateTimer = 0;
+        ctx.setAlert('犬型巨像が激しく走り出した！振り落とされるな！', '#c0392b');
+      }
+    },
+
+    onWeakPointHit(ctx) {
+      shakeOffTimer = 2.4;
+      ctx.setAlert('⚠ 犬型巨像が激しく跳ねて暴れている！しがみつけ！', '#c0392b');
+    },
+
+    onDefeated() {
+      shakeOffTimer = 0;
+    },
+
+    isShaking() {
+      return shakeOffTimer > 0;
+    },
+
+    update(delta, time, ctx) {
+      if (ctx.bossDefeated) {
+        bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 3.2, delta * 1.4);
+        bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, Math.PI / 2 - 0.15, delta * 1.2);
+        bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, 0.1, delta * 1.2);
+        headPivot.rotation.x = THREE.MathUtils.lerp(headPivot.rotation.x, 0.4, delta * 1.2);
+      } else if (shakeOffTimer > 0) {
+        shakeOffTimer = Math.max(0, shakeOffTimer - delta);
+        const buck = Math.sin(time * 22);
+        const twist = Math.cos(time * 18);
+
+        bodyPivot.rotation.x = buck * 0.42;
+        bodyPivot.rotation.z = twist * 0.36;
+        bodyPivot.position.y = 8.2 + Math.abs(buck) * 2.2;
+        headPivot.rotation.y = twist * 0.5;
+        tailPivot.rotation.y = -twist * 0.6;
+
+        frontLeftLeg.rotation.x = -0.6 + buck * 0.5;
+        frontRightLeg.rotation.x = -0.6 + buck * 0.5;
+        backLeftLeg.rotation.x = 0.5 - buck * 0.5;
+        backRightLeg.rotation.x = 0.5 - buck * 0.5;
+
+        if (ctx.standingMesh && ctx.standingMesh.userData.isDogPart) {
+          const flingDir = new THREE.Vector3(Math.cos(time * 14), 0.85, Math.sin(time * 14)).normalize();
+          ctx.flingPlayer(flingDir, 19, '状態：【振り落とされた！】暴れている間はR1/R2(Shift)でしがみついて！');
+        }
+
+        if (shakeOffTimer === 0) {
+          bodyPivot.rotation.set(0, 0, 0);
+          bodyPivot.position.y = 8.2;
+          headPivot.rotation.y = 0;
+          ctx.setAlert('', '#c0392b');
+        }
+      } else {
+        stateTimer += delta;
+        const playerPos = ctx.playerPos || new THREE.Vector3(0, 0, 0);
+        const toPlayerX = playerPos.x - dogColossus.position.x;
+        const toPlayerZ = playerPos.z - dogColossus.position.z;
+        const distToPlayer = Math.hypot(toPlayerX, toPlayerZ);
+
+        // 状態遷移：patrol -> charge -> rest
+        if (aiState === 'patrol' && stateTimer > 5.5) {
+          aiState = 'charge';
+          stateTimer = 0;
+          targetYaw = Math.atan2(toPlayerX, toPlayerZ);
+          ctx.setAlert('犬型巨像が突進してくる！', '#c0392b');
+        } else if (aiState === 'charge' && stateTimer > 3.8) {
+          aiState = 'rest';
+          stateTimer = 0;
+          ctx.setAlert('犬型巨像が息を整えている！今が乗るチャンス！', '#1a5c38');
+        } else if (aiState === 'rest' && stateTimer > 3.2) {
+          aiState = 'patrol';
+          stateTimer = 0;
+          ctx.setAlert('', '#1a5c38');
+        }
+
+        if (aiState === 'rest') {
+          const pant = Math.sin(time * 5.0);
+          bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 7.2 + pant * 0.2, delta * 4);
+          bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, 0.08, delta * 4);
+          bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, 0, delta * 4);
+          headPivot.rotation.x = 0.22 + pant * 0.08;
+          tailPivot.rotation.x = THREE.MathUtils.lerp(tailPivot.rotation.x, 0.45, delta * 4);
+          tailPivot.rotation.y = Math.sin(time * 3.0) * 0.15;
+
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, 0, delta * 5);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, 0, delta * 5);
+          backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, 0, delta * 5);
+          backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, 0, delta * 5);
+        } else {
+          const isCharging = aiState === 'charge';
+          const moveSpeed = isCharging ? 18.0 : 10.5;
+          const gallopFreq = isCharging ? 9.5 : 5.5;
+
+          // アリーナ外周に近づいたら中央へ戻る
+          const distFromCenter = Math.hypot(dogColossus.position.x, dogColossus.position.z);
+          if (distFromCenter > 68) {
+            targetYaw = Math.atan2(-dogColossus.position.x, -dogColossus.position.z);
+          } else if (isCharging) {
+            if (distToPlayer > 10) {
+              targetYaw = Math.atan2(toPlayerX, toPlayerZ);
+            }
+          } else {
+            // プレイヤーの周囲を旋回するように走る
+            const orbitYaw = Math.atan2(toPlayerX, toPlayerZ) + Math.PI * 0.35;
+            targetYaw = orbitYaw;
+          }
+
+          dogColossus.rotation.y = lerpAngle(dogColossus.rotation.y, targetYaw, delta * (isCharging ? 2.4 : 1.8));
+          dogColossus.translateZ(delta * moveSpeed);
+
+          // ギャロップ歩行アニメーション
+          const phase = time * gallopFreq;
+          const frontSwing = Math.sin(phase) * (isCharging ? 0.68 : 0.48);
+          const backSwing = Math.sin(phase + Math.PI * 0.85) * (isCharging ? 0.68 : 0.48);
+
+          frontLeftLeg.rotation.x = frontSwing;
+          frontRightLeg.rotation.x = Math.sin(phase + 0.35) * (isCharging ? 0.65 : 0.45);
+          backLeftLeg.rotation.x = backSwing;
+          backRightLeg.rotation.x = Math.sin(phase + Math.PI * 0.85 + 0.35) * (isCharging ? 0.65 : 0.45);
+
+          bodyPivot.position.y = 8.2 + Math.abs(Math.sin(phase)) * (isCharging ? 1.1 : 0.55);
+          bodyPivot.rotation.x = Math.cos(phase) * (isCharging ? 0.14 : 0.06);
+          bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, 0, delta * 5);
+          headPivot.rotation.x = Math.sin(phase) * 0.08;
+          tailPivot.rotation.x = THREE.MathUtils.lerp(tailPivot.rotation.x, 0.12, delta * 4);
+          tailPivot.rotation.y = Math.sin(phase * 0.7) * 0.3;
+        }
+      }
+
+      dogColossus.updateMatrixWorld(true);
+    }
+  };
+};

@@ -4,8 +4,12 @@
   const bossNameEl = document.getElementById('boss-name');
   const bossHpBar = document.getElementById('boss-hp-bar');
   const bossAlertEl = document.getElementById('boss-alert');
-  const btnStage1 = document.getElementById('btn-stage-1');
-  const btnStage2 = document.getElementById('btn-stage-2');
+  const stageButtons = {
+    1: document.getElementById('btn-stage-1'),
+    2: document.getElementById('btn-stage-2'),
+    3: document.getElementById('btn-stage-3'),
+    4: document.getElementById('btn-stage-4')
+  };
 
   // 1. シーン・カメラ・レンダラー
   const scene = new THREE.Scene();
@@ -43,8 +47,12 @@
     fur: new THREE.MeshStandardMaterial({ color: 0x264d32, roughness: 1.0 }),
     birdWing: new THREE.MeshStandardMaterial({ color: 0x3b4d44, roughness: 0.9 }),
     beak: new THREE.MeshStandardMaterial({ color: 0x8c7b5c, roughness: 0.7 }),
+    snakeScale: new THREE.MeshStandardMaterial({ color: 0x4f5649, roughness: 0.8 }),
+    eye: new THREE.MeshBasicMaterial({ color: 0xffaa22 }),
     weakPoint: new THREE.MeshBasicMaterial({ color: 0x00ffff }),
     ground: new THREE.MeshStandardMaterial({ color: 0x9c9484, roughness: 0.9 }),
+    canyonGround: new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 0.92 }),
+    sand: new THREE.MeshStandardMaterial({ color: 0xc8b58e, roughness: 0.95 }),
     water: new THREE.MeshStandardMaterial({ color: 0x5f7d82, roughness: 0.35, metalness: 0.2 })
   };
 
@@ -102,8 +110,11 @@
   // 5. 各ステージの生成
   const stages = {
     1: window.createStage1(scene, mats, makePart),
-    2: window.createStage2(scene, mats, makePart)
+    2: window.createStage2(scene, mats, makePart),
+    3: window.createStage3(scene, mats, makePart),
+    4: window.createStage4(scene, mats, makePart)
   };
+  const TOTAL_STAGES = Object.keys(stages).length;
   let activeStage = stages[1];
 
   // 6. カメラと状態管理
@@ -174,29 +185,36 @@
     setStatus(statusText, '#c0392b');
   }
 
+  const stagePlayerPos = new THREE.Vector3();
+
   function getStageContext() {
+    playerGroup.getWorldPosition(stagePlayerPos);
     return {
       bossDefeated,
       isGrabbing,
       standingMesh,
       isGrounded,
+      playerPos: stagePlayerPos,
       setAlert,
       flingPlayer
     };
   }
 
   function switchStage(stageNum) {
+    if (!stages[stageNum]) return;
     Object.values(stages).forEach((s) => { s.group.visible = (s.id === stageNum); });
     activeStage = stages[stageNum];
     ground.material = activeStage.groundMat;
     bossNameEl.textContent = activeStage.name;
-    btnStage1.classList.toggle('active', stageNum === 1);
-    btnStage2.classList.toggle('active', stageNum === 2);
+    Object.entries(stageButtons).forEach(([id, btn]) => {
+      if (btn) btn.classList.toggle('active', Number(id) === stageNum);
+    });
     resetGame();
   }
 
-  btnStage1.addEventListener('click', () => switchStage(1));
-  btnStage2.addEventListener('click', () => switchStage(2));
+  Object.entries(stageButtons).forEach(([id, btn]) => {
+    if (btn) btn.addEventListener('click', () => switchStage(Number(id)));
+  });
 
   function resetGame() {
     detachToWorld();
@@ -227,7 +245,11 @@
     isGrounded = true;
     velocity.set(0, 0, 0);
     playerMesh.material = playerStandMat;
-    setStatus('状態：【巨像の上に乗っています！】移動 / ジャンプ / 針で刺す(□/F)', '#1a5c38');
+    if (mesh.userData.isPillar) {
+      setStatus('状態：【柱の上に乗っています】ジャンプして巨像に飛び乗ろう！', '#1a5c38');
+    } else {
+      setStatus('状態：【巨像の上に乗っています！】移動 / ジャンプ / 針で刺す(□/F)', '#1a5c38');
+    }
     activeStage.onPlayerTouch(mesh, getStageContext());
   }
 
@@ -274,6 +296,8 @@
     if (e.code === 'KeyR' && !e.repeat) resetGame();
     if (e.code === 'Digit1' && !e.repeat) switchStage(1);
     if (e.code === 'Digit2' && !e.repeat) switchStage(2);
+    if (e.code === 'Digit3' && !e.repeat) switchStage(3);
+    if (e.code === 'Digit4' && !e.repeat) switchStage(4);
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -507,7 +531,7 @@
       prevResetPressed = resetPressed;
 
       const stagePressed = isBtnPressed(gp, 8);
-      if (stagePressed && !prevStagePressed) switchStage(activeStage.id === 1 ? 2 : 1);
+      if (stagePressed && !prevStagePressed) switchStage((activeStage.id % TOTAL_STAGES) + 1);
       prevStagePressed = stagePressed;
 
       const grabPressed = isBtnPressed(gp, 5) || isBtnPressed(gp, 7);

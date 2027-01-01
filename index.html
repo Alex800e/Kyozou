@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>Three.js - ワンダと巨像（人型＆鳥型ステージ）</title>
+  <title>Three.js - ワンダと巨像（人型・鳥型・犬型・蛇型ステージ）</title>
   <style>
     body { margin: 0; overflow: hidden; background-color: #d8d3c8; font-family: sans-serif; }
     #info {
@@ -60,7 +60,7 @@
   <div id="info">
     <b>操作方法（キーボード / マウス）：</b><br>
     ・WASD / 矢印：移動・よじ登り ／ Space：ジャンプ<br>
-    ・<b>Shift</b>：しがみつき切替 ／ <b>Fキー</b>：針で刺す ／ <b>R</b>：リセット ／ <b>1,2</b>：ステージ切替<br>
+    ・<b>Shift</b>：しがみつき切替 ／ <b>Fキー</b>：針で刺す ／ <b>R</b>：リセット ／ <b>1〜4</b>：ステージ切替<br>
     <b>操作方法（PS4コントローラー）：</b><br>
     ・左スティック：移動・よじ登り ／ 右スティック：カメラ回転<br>
     ・<b>× / △</b>：ジャンプ ／ <b>R1 / R2（押し続け）</b>：しがみつき<br>
@@ -72,6 +72,8 @@
   <div id="stage-switcher">
     <button id="btn-stage-1" class="stage-btn active">ステージ1：人型巨像</button>
     <button id="btn-stage-2" class="stage-btn">ステージ2：鳥型巨像</button>
+    <button id="btn-stage-3" class="stage-btn">ステージ3：犬型巨像</button>
+    <button id="btn-stage-4" class="stage-btn">ステージ4：蛇型巨像</button>
   </div>
 
   <div id="boss-hp-container">
@@ -89,6 +91,8 @@
   <!-- 各ステージ＆メイン処理 -->
   <script src="stage1.js"></script>
   <script src="stage2.js"></script>
+  <script src="stage3.js"></script>
+  <script src="stage4.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
