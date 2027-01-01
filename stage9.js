@@ -6,34 +6,35 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // 沼地の登れる石柱
+  // 沼地の登れる石柱（2倍サイズの蛙型巨像に合わせて配置）
   const pondPillars = [
-    { x: -38, z: -28, h: 14 },
-    { x: 38, z: -28, h: 15 },
-    { x: -44, z: 28, h: 13 },
-    { x: 44, z: 28, h: 14 },
-    { x: 0, z: -64, h: 15 },
-    { x: 0, z: 58, h: 13 }
+    { x: -68, z: -50, h: 22 },
+    { x: 68, z: -50, h: 24 },
+    { x: -78, z: 50, h: 21 },
+    { x: 78, z: 50, h: 23 },
+    { x: 0, z: -112, h: 24 },
+    { x: 0, z: 102, h: 22 }
   ];
   for (const p of pondPillars) {
-    makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    makePart(6.7, 1.5, 6.7, p.x, p.h - 0.75, p.z, mats.fur, group, null);
-    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
+    makePart(8.0, p.h, 8.0, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
+    makePart(8.1, 1.8, 8.1, p.x, p.h - 0.9, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(4.0, 4.0), height: p.h });
   }
 
   // 外周の岩壁（装飾）
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2;
-    const radius = 114 + (i % 3) * 16;
-    const h = 18 + (i % 4) * 8;
+    const radius = 185 + (i % 3) * 20;
+    const h = 26 + (i % 4) * 10;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(12, h, 9, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(6, 4.5), height: h });
+    makePart(14, h, 10, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(7, 5), height: h });
   }
 
-  // 蛙型巨像本体（全長 約22m・強靭な後ろ脚で超高跳躍）
+  // 蛙型巨像本体（2倍スケール：全長 約44m）
   const frogColossus = new THREE.Group();
+  frogColossus.scale.setScalar(2);
   group.add(frogColossus);
 
   const bodyPivot = new THREE.Group();
@@ -90,7 +91,7 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
   const backLeftLeg = createHindLeg(1);
   const backRightLeg = createHindLeg(-1);
 
-  const FROG_RADIUS = 13.0;
+  const FROG_RADIUS = 26.0;
   let frogState = 'idle'; // 'idle' | 'crouch' | 'airborne' | 'landShake'
   let stateTimer = 0;
   let jumpVelY = 0;
@@ -102,8 +103,8 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
   function startFrogLeap(ctx, isHighLeap) {
     frogState = 'crouch';
     stateTimer = 0;
-    jumpHorizSpeed = isHighLeap ? 15.0 : 10.5;
-    jumpVelY = isHighLeap ? 42.0 : 22.0; // プレイヤー搭乗時は蛙のように約40m超の大跳躍！
+    jumpHorizSpeed = isHighLeap ? 20.0 : 14.0;
+    jumpVelY = isHighLeap ? 52.0 : 28.0;
     if (isHighLeap) {
       ctx.setAlert('⚠ 蛙型巨像が大きくしゃがみ込んだ…高く跳ぶぞ！しがみつけ！', '#c0392b');
     }
@@ -111,7 +112,7 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
 
   return {
     id: 9,
-    name: '巨像の体力（蛙型・全長 約22m）',
+    name: '巨像の体力（蛙型・全長 約44m）',
     groundMat: mats.swamp,
     groundHint: '状態：沼地（蛙型巨像に乗ると高く大跳躍する！しがみついて弱点を狙え！）',
     group,
@@ -126,14 +127,14 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
       shakeOffTimer = 0;
       leapCooldown = 1.2;
       targetYaw = 0;
-      playerGroup.position.set(0, 0, 22);
-      frogColossus.position.set(0, 0, -24);
+      playerGroup.position.set(0, 0, 40);
+      frogColossus.position.set(0, 0, -48);
       frogColossus.rotation.set(0, 0, 0);
       bodyPivot.position.set(0, 5.2, 0);
       bodyPivot.rotation.set(0, 0, 0);
       backLeftLeg.rotation.set(0, 0, 0);
       backRightLeg.rotation.set(0, 0, 0);
-      camera.position.set(0, 7, 38);
+      camera.position.set(0, 14, 70);
     },
 
     onPlayerTouch(mesh, ctx) {
@@ -186,12 +187,12 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
 
           // プレイヤーがいる方向や中央へ向きを合わせる
           const distFromCenter = Math.hypot(frogColossus.position.x, frogColossus.position.z);
-          if (distFromCenter > 70) {
+          if (distFromCenter > 130) {
             targetYaw = Math.atan2(-frogColossus.position.x, -frogColossus.position.z);
           } else {
             targetYaw = Math.atan2(playerPos.x - frogColossus.position.x, playerPos.z - frogColossus.position.z);
           }
-          targetYaw = helpers.avoidPillarsYaw(frogColossus.position, targetYaw, FROG_RADIUS, pillarObstacles, 22);
+          targetYaw = helpers.avoidPillarsYaw(frogColossus.position, targetYaw, FROG_RADIUS, pillarObstacles, 30);
           frogColossus.rotation.y = helpers.lerpAngle(frogColossus.rotation.y, targetYaw, delta * 2.0);
 
           if (playerOnFrog) {

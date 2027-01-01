@@ -6,57 +6,61 @@ window.createStage11 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // サバンナの登れる古代石柱
+  // サバンナの登れる古代石柱（2倍サイズの象型巨像に合わせて配置）
   const ancientPillars = [
-    { x: -42, z: -30, h: 18 },
-    { x: 42, z: -30, h: 20 },
-    { x: -48, z: 30, h: 17 },
-    { x: 48, z: 30, h: 19 },
-    { x: 0, z: -68, h: 20 },
-    { x: 0, z: 62, h: 18 },
-    { x: -74, z: 0, h: 20 },
-    { x: 74, z: 0, h: 19 }
+    { x: -78, z: -56, h: 36 },
+    { x: 78, z: -56, h: 38 },
+    { x: -90, z: 56, h: 34 },
+    { x: 90, z: 56, h: 38 },
+    { x: 0, z: -126, h: 40 },
+    { x: 0, z: 116, h: 36 },
+    { x: -136, z: 0, h: 40 },
+    { x: 136, z: 0, h: 38 }
   ];
   for (const p of ancientPillars) {
-    makePart(7.0, p.h, 7.0, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    makePart(7.2, 1.8, 7.2, p.x, p.h - 0.9, p.z, mats.fur, group, null);
-    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.5, 3.5), height: p.h });
+    makePart(8.5, p.h, 8.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
+    makePart(8.6, 2.0, 8.6, p.x, p.h - 1.0, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(4.25, 4.25), height: p.h });
   }
 
   // 外周の岩壁（装飾）
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2;
-    const radius = 124 + (i % 3) * 16;
-    const h = 24 + (i % 4) * 9;
+    const radius = 215 + (i % 3) * 20;
+    const h = 34 + (i % 4) * 12;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(12, h, 9, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(6, 4.5), height: h });
+    makePart(14, h, 10, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(7, 5), height: h });
   }
 
-  // 象型巨像本体（全高 約28m・巨大な耳と長い鼻で振り払う）
+  // 象型巨像本体（2倍スケール：全高 約56m）
   const elephantColossus = new THREE.Group();
+  elephantColossus.scale.setScalar(2);
   group.add(elephantColossus);
 
+  // 後ろ足2本で立ち上がるための支点
+  const rearPivot = new THREE.Group();
+  rearPivot.position.set(0, 13.0, -7.8);
+  elephantColossus.add(rearPivot);
+
   const bodyPivot = new THREE.Group();
-  bodyPivot.position.set(0, 13.0, 0);
-  elephantColossus.add(bodyPivot);
+  bodyPivot.position.set(0, 0, 7.8);
+  rearPivot.add(bodyPivot);
 
   // 巨大な胴体＋背中の体毛
   makePart(15.0, 12.0, 22.0, 0, 2.5, -1.0, mats.elephantSkin, bodyPivot, parts, { isElephantPart: true });
   makePart(12.8, 2.2, 20.5, 0, 9.2, -1.0, mats.fur, bodyPivot, parts, { isElephantPart: true });
 
-  // 頭部
+  // 頭部（isElephantHeadフラグ付き：頭弱点時に乗ると鼻で振り払う）
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 5.2, 10.5);
   bodyPivot.add(headPivot);
 
-  makePart(11.5, 10.5, 9.8, 0, 1.5, 3.2, mats.elephantSkin, headPivot, parts, { isElephantPart: true });
-  makePart(9.6, 1.8, 8.2, 0, 7.2, 2.6, mats.fur, headPivot, parts, { isElephantPart: true });
-  // 目（左右）
+  makePart(11.5, 10.5, 9.8, 0, 1.5, 3.2, mats.elephantSkin, headPivot, parts, { isElephantPart: true, isElephantHead: true });
+  makePart(9.6, 1.8, 8.2, 0, 7.2, 2.6, mats.fur, headPivot, parts, { isElephantPart: true, isElephantHead: true });
   makePart(1.1, 1.1, 0.8, -5.2, 2.4, 7.8, mats.eye, headPivot, null);
   makePart(1.1, 1.1, 0.8, 5.2, 2.4, 7.8, mats.eye, headPivot, null);
-  // 2本の長大な牙
   makePart(1.6, 1.6, 11.5, -3.8, -2.0, 11.5, mats.tusk, headPivot, null);
   makePart(1.6, 1.6, 11.5, 3.8, -2.0, 11.5, mats.tusk, headPivot, null);
 
@@ -64,14 +68,14 @@ window.createStage11 = function (scene, mats, makePart, helpers) {
   const leftEarPivot = new THREE.Group();
   leftEarPivot.position.set(5.8, 2.2, 2.0);
   headPivot.add(leftEarPivot);
-  makePart(7.8, 9.8, 1.4, 3.6, -0.5, 0, mats.elephantSkin, leftEarPivot, parts, { isElephantPart: true });
+  makePart(7.8, 9.8, 1.4, 3.6, -0.5, 0, mats.elephantSkin, leftEarPivot, parts, { isElephantPart: true, isElephantHead: true });
 
   const rightEarPivot = new THREE.Group();
   rightEarPivot.position.set(-5.8, 2.2, 2.0);
   headPivot.add(rightEarPivot);
-  makePart(7.8, 9.8, 1.4, -3.6, -0.5, 0, mats.elephantSkin, rightEarPivot, parts, { isElephantPart: true });
+  makePart(7.8, 9.8, 1.4, -3.6, -0.5, 0, mats.elephantSkin, rightEarPivot, parts, { isElephantPart: true, isElephantHead: true });
 
-  // 長くしなる象の鼻（2関節：背中へ振り上げてプレイヤーを払い落とす！）
+  // 長くしなる象の鼻（2関節）
   const trunkPivot1 = new THREE.Group();
   trunkPivot1.position.set(0, -1.2, 8.2);
   headPivot.add(trunkPivot1);
@@ -99,8 +103,8 @@ window.createStage11 = function (scene, mats, makePart, helpers) {
   bodyPivot.add(tailPivot);
   makePart(1.8, 9.5, 1.8, 0, -4.5, -0.4, mats.fur, tailPivot, parts, { isElephantPart: true });
 
-  // 極太の四肢
-  function createElephantLeg(x, z, mat) {
+  // 前脚（bodyPivotに付属：立ち上がり時に高く持ち上がる）
+  function createFrontLeg(x, z, mat) {
     const legPivot = new THREE.Group();
     legPivot.position.set(x, -2.0, z);
     bodyPivot.add(legPivot);
@@ -108,124 +112,193 @@ window.createStage11 = function (scene, mats, makePart, helpers) {
     makePart(5.2, 2.2, 5.6, 0, -10.4, 0.2, mats.stone, legPivot, parts, { isElephantPart: true });
     return legPivot;
   }
-  const frontLeftLeg = createElephantLeg(5.2, 6.2, mats.fur);
-  const frontRightLeg = createElephantLeg(-5.2, 6.2, mats.elephantSkin);
-  const backLeftLeg = createElephantLeg(5.2, -7.8, mats.elephantSkin);
-  const backRightLeg = createElephantLeg(-5.2, -7.8, mats.fur);
 
-  const ELEPHANT_RADIUS = 16.5;
-  let trunkSweepTimer = 0;
-  const TRUNK_SWEEP_DURATION = 2.6;
-  let sweepCooldown = 2.0;
-  let targetYaw = 0;
-
-  function triggerTrunkSweep(ctx) {
-    trunkSweepTimer = TRUNK_SWEEP_DURATION;
-    ctx.setAlert('⚠ 象型巨像が長い鼻を背中へ振り回して払い落とそうとしている！しがみつけ！', '#c0392b');
+  // 後脚（elephantColossus直下：後ろ足2本で立ち上がる支え）
+  function createBackLeg(x, z, mat) {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(x, 11.0, z);
+    elephantColossus.add(legPivot);
+    makePart(4.8, 12.0, 5.2, 0, -5.5, 0, mat, legPivot, parts, { isElephantPart: true });
+    makePart(5.2, 2.2, 5.6, 0, -10.4, 0.2, mats.stone, legPivot, parts, { isElephantPart: true });
+    return legPivot;
   }
+
+  const frontLeftLeg = createFrontLeg(5.2, 6.2, mats.fur);
+  const frontRightLeg = createFrontLeg(-5.2, 6.2, mats.elephantSkin);
+  const backLeftLeg = createBackLeg(5.2, -7.8, mats.elephantSkin);
+  const backRightLeg = createBackLeg(-5.2, -7.8, mats.fur);
+
+  const ELEPHANT_RADIUS = 33.0;
+  let aiState = 'walk'; // 'walk' | 'rearSlam' | 'trunkSweep'
+  let actionTimer = 0;
+  let hasSlammed = false;
+  let headSweepCooldown = 0;
+  let targetYaw = 0;
 
   return {
     id: 11,
-    name: '巨像の体力（象型・全高 約28m）',
+    name: '巨像の体力（象型・全高 約56m）',
     groundMat: mats.savanna,
-    groundHint: '状態：サバンナ（石柱から飛び乗るか脚から登れ！象の鼻の払い落としに注意！）',
+    groundHint: '状態：サバンナ（石柱から飛び乗るか脚から登れ！弱点を突くと前足叩きつけが来る！）',
     group,
     parts,
     weakPoints,
 
     reset(playerGroup, camera) {
-      trunkSweepTimer = 0;
-      sweepCooldown = 2.0;
+      aiState = 'walk';
+      actionTimer = 0;
+      hasSlammed = false;
+      headSweepCooldown = 0;
       targetYaw = 0;
-      playerGroup.position.set(0, 0, 26);
-      elephantColossus.position.set(0, 0, -34);
+      playerGroup.position.set(0, 0, 52);
+      elephantColossus.position.set(0, 0, -64);
       elephantColossus.rotation.set(0, 0, 0);
-      bodyPivot.position.set(0, 13.0, 0);
+      rearPivot.position.set(0, 13.0, -7.8);
+      rearPivot.rotation.set(0, 0, 0);
       bodyPivot.rotation.set(0, 0, 0);
       headPivot.rotation.set(0, 0, 0);
       trunkPivot1.rotation.set(0, 0, 0);
       trunkPivot2.rotation.set(0, 0, 0);
-      camera.position.set(0, 8, 44);
+      camera.position.set(0, 16, 86);
     },
 
     onPlayerTouch(mesh, ctx) {
-      if (mesh && mesh.userData.isElephantPart && trunkSweepTimer === 0) {
-        triggerTrunkSweep(ctx);
+      // 頭の弱点が出ている状態で頭に来たら鼻で振り払う
+      if (aiState === 'walk' && ctx.activeWeakIndex === 2 && mesh && mesh.userData.isElephantHead && headSweepCooldown <= 0) {
+        aiState = 'trunkSweep';
+        actionTimer = 0;
+        ctx.setAlert('⚠ 象型巨像が頭のプレイヤーを長い鼻で振り払おうとしている！しがみつけ！', '#c0392b');
       }
     },
 
     onWeakPointHit(ctx) {
-      triggerTrunkSweep(ctx);
+      // 弱点を突かれたら後ろ足2本で立ち上がり、前足を地面に叩きつけて絶対に叩き落とす！
+      aiState = 'rearSlam';
+      actionTimer = 0;
+      hasSlammed = false;
+      ctx.setAlert('⚠ 象型巨像が後ろ足2本で立ち上がった！前足を叩きつけるぞ！', '#c0392b');
     },
 
     onDefeated() {
-      trunkSweepTimer = 0;
+      aiState = 'walk';
+      actionTimer = 0;
     },
 
     isShaking() {
-      return trunkSweepTimer > 0;
+      return aiState === 'rearSlam' || aiState === 'trunkSweep';
     },
 
     update(delta, time, ctx) {
+      if (headSweepCooldown > 0) {
+        headSweepCooldown = Math.max(0, headSweepCooldown - delta);
+      }
+
       if (ctx.bossDefeated) {
-        bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 6.2, delta * 0.9);
-        bodyPivot.rotation.z = THREE.MathUtils.lerp(bodyPivot.rotation.z, Math.PI / 2 - 0.12, delta * 0.85);
+        rearPivot.position.y = THREE.MathUtils.lerp(rearPivot.position.y, 6.2, delta * 0.9);
+        rearPivot.rotation.z = THREE.MathUtils.lerp(rearPivot.rotation.z, Math.PI / 2 - 0.12, delta * 0.85);
+        rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0, delta * 1.0);
         trunkPivot1.rotation.x = THREE.MathUtils.lerp(trunkPivot1.rotation.x, 0.2, delta * 1.0);
         trunkPivot2.rotation.x = THREE.MathUtils.lerp(trunkPivot2.rotation.x, 0.2, delta * 1.0);
-      } else if (trunkSweepTimer > 0) {
-        trunkSweepTimer = Math.max(0, trunkSweepTimer - delta);
-        const progress = 1 - (trunkSweepTimer / TRUNK_SWEEP_DURATION);
+      } else if (aiState === 'rearSlam') {
+        actionTimer += delta;
 
-        // 象の鼻を頭上〜背中側へ大きく反らし、左右に激しく薙ぎ払うアクション！
-        const sweepAngle = Math.sin(progress * Math.PI * 4) * 1.05;
-        trunkPivot1.rotation.x = THREE.MathUtils.lerp(trunkPivot1.rotation.x, -2.25, delta * 7);
+        if (actionTimer < 1.2) {
+          // 後ろ足2本で高く立ち上がり、鼻を天へ振り上げる
+          const t = actionTimer / 1.2;
+          rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, -0.76 * t, delta * 7);
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, 0.65, delta * 6);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, 0.58, delta * 6);
+          trunkPivot1.rotation.x = THREE.MathUtils.lerp(trunkPivot1.rotation.x, -1.65, delta * 6);
+          trunkPivot2.rotation.x = THREE.MathUtils.lerp(trunkPivot2.rotation.x, -0.65, delta * 6);
+          leftEarPivot.rotation.y = 0.75;
+          rightEarPivot.rotation.y = -0.75;
+        } else if (actionTimer < 1.65) {
+          // 前足を地面へ強烈に叩きつける！
+          rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0.05, delta * 16);
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, -0.1, delta * 14);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, -0.1, delta * 14);
+          trunkPivot1.rotation.x = THREE.MathUtils.lerp(trunkPivot1.rotation.x, 0.2, delta * 10);
+          trunkPivot2.rotation.x = THREE.MathUtils.lerp(trunkPivot2.rotation.x, 0.1, delta * 10);
+
+          if (!hasSlammed && actionTimer >= 1.48) {
+            hasSlammed = true;
+            // しがみついていても絶対に叩き落とす！
+            const playerOnElephant = Boolean(
+              ctx.isGrabbing || (ctx.standingMesh && ctx.standingMesh.userData.isElephantPart)
+            );
+            if (playerOnElephant) {
+              const flingDir = new THREE.Vector3(Math.cos(time * 9), 0.72, Math.sin(time * 9)).normalize();
+              ctx.flingPlayer(flingDir, 30, '状態：【前足の叩きつけ衝撃で叩き落とされた！】');
+            }
+            ctx.setAlert('💥 象型巨像が前足を地面に叩きつけた！', '#c0392b');
+          }
+        } else {
+          rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0, delta * 8);
+          frontLeftLeg.rotation.x = THREE.MathUtils.lerp(frontLeftLeg.rotation.x, 0, delta * 6);
+          frontRightLeg.rotation.x = THREE.MathUtils.lerp(frontRightLeg.rotation.x, 0, delta * 6);
+          if (actionTimer >= 2.3) {
+            rearPivot.rotation.x = 0;
+            aiState = 'walk';
+            actionTimer = 0;
+            ctx.setAlert('', '#c0392b');
+          }
+        }
+      } else if (aiState === 'trunkSweep') {
+        actionTimer += delta;
+        const duration = 2.4;
+        const progress = Math.min(1, actionTimer / duration);
+
+        // 頭の上へ長い鼻を大きく振り上げて左右に薙ぎ払う！
+        const sweepAngle = Math.sin(progress * Math.PI * 4) * 1.1;
+        trunkPivot1.rotation.x = THREE.MathUtils.lerp(trunkPivot1.rotation.x, -2.35, delta * 7);
         trunkPivot1.rotation.z = sweepAngle;
-        trunkPivot2.rotation.x = THREE.MathUtils.lerp(trunkPivot2.rotation.x, -0.75, delta * 7);
+        trunkPivot2.rotation.x = THREE.MathUtils.lerp(trunkPivot2.rotation.x, -0.8, delta * 7);
         trunkPivot2.rotation.z = sweepAngle * 0.85;
 
         headPivot.rotation.y = sweepAngle * 0.35;
-        headPivot.rotation.x = -0.2 + Math.cos(time * 12) * 0.12;
-        leftEarPivot.rotation.y = 0.55 + Math.sin(time * 14) * 0.35;
-        rightEarPivot.rotation.y = -0.55 - Math.sin(time * 14) * 0.35;
-        bodyPivot.rotation.z = Math.sin(time * 14) * 0.14;
+        headPivot.rotation.x = -0.18 + Math.cos(time * 12) * 0.12;
+        leftEarPivot.rotation.y = 0.6 + Math.sin(time * 14) * 0.35;
+        rightEarPivot.rotation.y = -0.6 - Math.sin(time * 14) * 0.35;
 
-        // 鼻の薙ぎ払い中、しがみつかずに立っているプレイヤーを吹き飛ばす！
         if (progress > 0.22 && ctx.standingMesh && ctx.standingMesh.userData.isElephantPart) {
           const flingDir = new THREE.Vector3(Math.cos(time * 11), 0.78, Math.sin(time * 11)).normalize();
-          ctx.flingPlayer(flingDir, 21, '状態：【象の鼻で払い落とされた！】R1/R2(Shift)でしっかりしがみつけ！');
+          ctx.flingPlayer(flingDir, 24, '状態：【象の鼻で払い落とされた！】R1/R2(Shift)でしがみついて！');
         }
 
-        if (trunkSweepTimer === 0) {
+        if (actionTimer >= duration) {
           headPivot.rotation.set(0, 0, 0);
-          bodyPivot.rotation.set(0, 0, 0);
-          sweepCooldown = 3.2;
+          aiState = 'walk';
+          actionTimer = 0;
+          headSweepCooldown = 3.2;
           ctx.setAlert('', '#c0392b');
         }
       } else {
-        const playerOnElephant = Boolean(
-          ctx.isGrabbing || (ctx.standingMesh && ctx.standingMesh.userData.isElephantPart)
+        rearPivot.rotation.x = THREE.MathUtils.lerp(rearPivot.rotation.x, 0, delta * 5);
+
+        // 頭の弱点（3つ目）が出ている状態でプレイヤーが頭に来たら鼻で振り払う！
+        const onHead = Boolean(
+          (ctx.grabbedMesh && ctx.grabbedMesh.userData.isElephantHead) ||
+          (ctx.standingMesh && ctx.standingMesh.userData.isElephantHead)
         );
-        if (playerOnElephant) {
-          sweepCooldown -= delta;
-          if (sweepCooldown <= 0) {
-            triggerTrunkSweep(ctx);
-          }
+        if (ctx.activeWeakIndex === 2 && onHead && headSweepCooldown <= 0) {
+          aiState = 'trunkSweep';
+          actionTimer = 0;
+          ctx.setAlert('⚠ 象型巨像が頭のプレイヤーを長い鼻で振り払おうとしている！しがみつけ！', '#c0392b');
         }
 
-        const walkSpeed = 4.8;
+        const walkSpeed = 6.2;
         const distFromCenter = Math.hypot(elephantColossus.position.x, elephantColossus.position.z);
-        if (distFromCenter > 88) {
+        if (distFromCenter > 155) {
           targetYaw = Math.atan2(-elephantColossus.position.x, -elephantColossus.position.z);
         } else {
           targetYaw = elephantColossus.rotation.y + delta * 0.14;
         }
 
-        targetYaw = helpers.avoidPillarsYaw(elephantColossus.position, targetYaw, ELEPHANT_RADIUS, pillarObstacles, 20);
+        targetYaw = helpers.avoidPillarsYaw(elephantColossus.position, targetYaw, ELEPHANT_RADIUS, pillarObstacles, 30);
         elephantColossus.rotation.y = helpers.lerpAngle(elephantColossus.rotation.y, targetYaw, delta * 1.5);
         elephantColossus.translateZ(delta * walkSpeed);
 
-        // 柱を絶対にすり抜けないハード押し戻し
-        helpers.resolveCirclePillars(elephantColossus.position, ELEPHANT_RADIUS, pillarObstacles, 0, 1.8);
+        helpers.resolveCirclePillars(elephantColossus.position, ELEPHANT_RADIUS, pillarObstacles, 0, 2.0);
 
         const stride = Math.sin(time * 1.8);
         frontLeftLeg.rotation.x = stride * 0.28;
