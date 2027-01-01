@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>Three.js - ワンダと巨像（全8ステージ）</title>
+  <title>Three.js - ワンダと巨像（全11ステージ）</title>
   <style>
     body { margin: 0; overflow: hidden; background-color: #d8d3c8; font-family: sans-serif; }
     #info {
@@ -18,13 +18,14 @@
       margin-top: 4px; font-size: 12px; color: #666;
     }
     #stage-switcher {
-      position: absolute; top: 15px; right: 15px; z-index: 20;
-      display: flex; flex-direction: column; gap: 6px;
+      position: absolute; top: 12px; right: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 5px;
+      max-height: calc(100vh - 24px); overflow-y: auto;
     }
     .stage-btn {
-      padding: 7px 12px; font-size: 12px; font-weight: bold;
+      padding: 6px 11px; font-size: 12px; font-weight: bold;
       border: 2px solid #4a463f; border-radius: 6px; cursor: pointer;
-      background: rgba(255, 255, 255, 0.85); color: #333;
+      background: rgba(255, 255, 255, 0.88); color: #333;
       transition: all 0.15s; text-align: left;
     }
     .stage-btn:hover { background: #fff; }
@@ -60,7 +61,7 @@
   <div id="info">
     <b>操作方法（キーボード / マウス）：</b><br>
     ・WASD / 矢印：移動・よじ登り ／ Space：ジャンプ<br>
-    ・<b>Shift</b>：しがみつき切替 ／ <b>Fキー</b>：針で刺す ／ <b>R</b>：リセット ／ <b>1〜8</b>：ステージ切替<br>
+    ・<b>Shift</b>：しがみつき切替 ／ <b>Fキー</b>：針で刺す ／ <b>R</b>：リセット ／ <b>1〜9,0,-</b>：ステージ切替<br>
     <b>操作方法（PS4コントローラー）：</b><br>
     ・左スティック：移動・よじ登り ／ 右スティック：カメラ回転<br>
     ・<b>× / △</b>：ジャンプ ／ <b>R1 / R2（押し続け）</b>：しがみつき<br>
@@ -78,6 +79,9 @@
     <button id="btn-stage-6" class="stage-btn">ステージ6：フクロウ型巨像</button>
     <button id="btn-stage-7" class="stage-btn">ステージ7：キリン型巨像</button>
     <button id="btn-stage-8" class="stage-btn">ステージ8：サメ型巨像（海）</button>
+    <button id="btn-stage-9" class="stage-btn">ステージ9：蛙型巨像</button>
+    <button id="btn-stage-10" class="stage-btn">ステージ10：猪型巨像</button>
+    <button id="btn-stage-11" class="stage-btn">ステージ11：象型巨像</button>
   </div>
 
   <div id="boss-hp-container">
@@ -93,14 +97,17 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
   <!-- 各ステージ＆メイン処理 -->
-  <script src="stage1.js?v=20270101"></script>
-  <script src="stage2.js?v=20270101"></script>
-  <script src="stage3.js?v=20270101"></script>
-  <script src="stage4.js?v=20270101"></script>
-  <script src="stage5.js?v=20270101"></script>
-  <script src="stage6.js?v=20270101"></script>
-  <script src="stage7.js?v=20270101"></script>
-  <script src="stage8.js?v=20270101"></script>
-  <script src="main.js?v=20270101"></script>
+  <script src="stage1.js?v=20270102"></script>
+  <script src="stage2.js?v=20270102"></script>
+  <script src="stage3.js?v=20270102"></script>
+  <script src="stage4.js?v=20270102"></script>
+  <script src="stage5.js?v=20270102"></script>
+  <script src="stage6.js?v=20270102"></script>
+  <script src="stage7.js?v=20270102"></script>
+  <script src="stage8.js?v=20270102"></script>
+  <script src="stage9.js?v=20270102"></script>
+  <script src="stage10.js?v=20270102"></script>
+  <script src="stage11.js?v=20270102"></script>
+  <script src="main.js?v=20270102"></script>
 </body>
 </html>

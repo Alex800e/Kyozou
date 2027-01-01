@@ -4,41 +4,38 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
   group.visible = false;
   scene.add(group);
 
-  const pillarObstacles = [];
+  // 柱を取り払い、広大な海（半透明の波打つ海面＋深い海底）を再現
+  const seabedMat = new THREE.MeshStandardMaterial({ color: 0x0c2436, roughness: 0.95 });
+  const seabed = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), seabedMat);
+  seabed.rotation.x = -Math.PI / 2;
+  seabed.position.y = -34;
+  seabed.receiveShadow = true;
+  group.add(seabed);
 
-  // 海上の登れる岩礁・古代海柱（登って海面を泳ぐサメ型巨像へ飛び乗れる）
-  const seaPillars = [
-    { x: -38, z: -28, h: 12 },
-    { x: 38, z: -28, h: 14 },
-    { x: -44, z: 30, h: 11 },
-    { x: 44, z: 30, h: 13 },
-    { x: 0, z: -64, h: 15 },
-    { x: 0, z: 58, h: 12 },
-    { x: -70, z: 0, h: 14 },
-    { x: 70, z: 0, h: 14 }
-  ];
-  const foamMat = new THREE.MeshBasicMaterial({ color: 0xd8eef5, transparent: true, opacity: 0.65 });
-  for (const p of seaPillars) {
-    makePart(7.0, p.h, 7.0, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    makePart(7.2, 1.5, 7.2, p.x, p.h - 0.75, p.z, mats.fur, group, null);
-    // 海面の白波リング（海のステージ演出）
-    const foam = new THREE.Mesh(new THREE.RingGeometry(4.4, 6.2, 20), foamMat);
-    foam.rotation.x = -Math.PI / 2;
-    foam.position.set(p.x, 0.08, p.z);
-    group.add(foam);
-    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.5, 3.5), height: p.h });
+  const seaGeo = new THREE.PlaneGeometry(1600, 1600, 40, 40);
+  const seaBaseZ = new Float32Array(seaGeo.attributes.position.count);
+  for (let i = 0; i < seaBaseZ.length; i++) {
+    seaBaseZ[i] = seaGeo.attributes.position.getZ(i);
   }
+  const seaMat = new THREE.MeshStandardMaterial({
+    color: 0x16648c,
+    roughness: 0.2,
+    metalness: 0.35,
+    transparent: true,
+    opacity: 0.62,
+    side: THREE.DoubleSide
+  });
+  const seaSurface = new THREE.Mesh(seaGeo, seaMat);
+  seaSurface.rotation.x = -Math.PI / 2;
+  seaSurface.position.y = 0;
+  group.add(seaSurface);
 
-  // 遠景の海食柱・島影（装飾）
-  for (let i = 0; i < 16; i++) {
-    const angle = (i / 16) * Math.PI * 2;
-    const radius = 128 + (i % 3) * 20;
-    const h = 18 + (i % 4) * 10;
-    const px = Math.cos(angle) * radius;
-    const pz = Math.sin(angle) * radius;
-    makePart(14, h, 10, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(7, 5), height: h });
-  }
+  // 海面の波しぶきリング（サメの周囲に追従）
+  const wakeMat = new THREE.MeshBasicMaterial({ color: 0xdcf4ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  const sharkWake = new THREE.Mesh(new THREE.RingGeometry(8, 13.5, 28), wakeMat);
+  sharkWake.rotation.x = -Math.PI / 2;
+  sharkWake.position.y = 0.08;
+  group.add(sharkWake);
 
   // サメ型巨像本体（全長 約44m・海の王者）
   const sharkColossus = new THREE.Group();
@@ -52,7 +49,7 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
   makePart(8.6, 2.2, 18.0, 0, -1.2, 0, mats.sharkBelly, sharkRollPivot, null);
   makePart(7.4, 1.4, 17.5, 0, 5.7, -0.5, mats.fur, sharkRollPivot, parts, { isSharkPart: true });
 
-  // 巨大な背びれ（サメの象徴・遠くからも海面上にそびえる）
+  // 巨大な背びれ（サメの象徴）
   makePart(1.8, 7.6, 7.2, 0, 9.2, 0.5, mats.sharkSkin, sharkRollPivot, parts, { isSharkPart: true });
   makePart(2.0, 3.0, 4.5, 0, 7.0, 1.2, mats.fur, sharkRollPivot, parts, { isSharkPart: true });
 
@@ -94,44 +91,73 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
     { mesh: weakHead, label: '頭部' }
   ];
 
-  const SHARK_RADIUS = 15.5;
-  let swimState = 'cruise'; // 'cruise' | 'surface'
-  let stateTimer = 0;
+  let swimMode = 'surface'; // 'surface' | 'dive'
+  let modeTimer = 0;
+  let nextModeDuration = 4.5;
+  let targetDepthY = 1.6;
+  let hasMountedOnce = false;
   let shakeOffTimer = 0;
   let targetYaw = 0;
+
+  function chooseNextOceanPattern(ctx, forceDive = false) {
+    // 沈む（潜水）と浮上をランダムに切り替え
+    if (forceDive) {
+      swimMode = 'dive';
+    } else if (swimMode === 'dive') {
+      swimMode = Math.random() < 0.7 ? 'surface' : 'dive';
+    } else {
+      swimMode = Math.random() < 0.7 ? 'dive' : 'surface';
+    }
+
+    modeTimer = 0;
+    nextModeDuration = 3.2 + Math.random() * 3.0;
+
+    if (swimMode === 'dive') {
+      targetDepthY = -10.0 - Math.random() * 9.0; // -10m 〜 -19m へ潜水
+      ctx.setAlert('サメ型巨像が海の奥深くへ沈んでいく！離されるな！', '#1b4f72');
+    } else {
+      targetDepthY = 2.2 + Math.random() * 3.6; // +2.2m 〜 +5.8m へ大きく浮上
+      ctx.setAlert('サメ型巨像が海面へ大きく浮上した！', '#1a5c38');
+    }
+  }
 
   return {
     id: 8,
     name: '巨像の体力（サメ型・全長 約44m）',
     groundMat: mats.ocean,
-    groundHint: '状態：海上（岩柱から背中に飛び乗るか、浮上したサメ型巨像の背びれ・尾にしがみつけ！）',
+    hideDefaultGround: true,
+    groundHint: '状態：海上（近づいてくるサメ型巨像の背びれ・尾にしがみつけ！）',
     group,
     parts,
     weakPoints,
 
     reset(playerGroup, camera) {
-      swimState = 'surface';
-      stateTimer = 0;
+      swimMode = 'surface';
+      modeTimer = 0;
+      nextModeDuration = 4.5;
+      targetDepthY = 1.6;
+      hasMountedOnce = false;
       shakeOffTimer = 0;
       targetYaw = 0;
-      playerGroup.position.set(0, 0, 24);
-      sharkColossus.position.set(0, 2.2, -32);
+      playerGroup.position.set(0, 0, 22);
+      sharkColossus.position.set(0, 1.4, -26);
       sharkColossus.rotation.set(0, 0, 0);
       sharkRollPivot.rotation.set(0, 0, 0);
       tailPivot.rotation.set(0, 0, 0);
       jawPivot.rotation.set(0, 0, 0);
-      camera.position.set(0, 8, 42);
+      camera.position.set(0, 8, 40);
     },
 
     onPlayerTouch(mesh, ctx) {
-      if (mesh && mesh.userData.isSharkPart && shakeOffTimer === 0) {
-        ctx.setAlert('サメ型巨像が海原を疾走している！背中の弱点を狙え！', '#1a5c38');
+      if (mesh && mesh.userData.isSharkPart && !hasMountedOnce) {
+        hasMountedOnce = true;
+        chooseNextOceanPattern(ctx, Math.random() < 0.65);
       }
     },
 
     onWeakPointHit(ctx) {
       shakeOffTimer = 2.4;
-      ctx.setAlert('⚠ サメ型巨像が海面で激しく回転して暴れている！しがみつけ！', '#c0392b');
+      ctx.setAlert('⚠ サメ型巨像が海中で激しく回転して暴れている！しがみつけ！', '#c0392b');
     },
 
     onDefeated() {
@@ -143,16 +169,26 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
     },
 
     update(delta, time, ctx) {
+      // 海面の波アニメーション
+      const posAttr = seaGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vy = posAttr.getY(i);
+        const wave = Math.sin(vx * 0.035 + time * 1.6) * 0.45 + Math.cos(vy * 0.03 + time * 1.3) * 0.4;
+        posAttr.setZ(i, seaBaseZ[i] + wave);
+      }
+      posAttr.needsUpdate = true;
+
       if (ctx.bossDefeated) {
-        sharkColossus.position.y = THREE.MathUtils.lerp(sharkColossus.position.y, -1.2, delta * 0.8);
+        sharkColossus.position.y = THREE.MathUtils.lerp(sharkColossus.position.y, -2.2, delta * 0.8);
         sharkRollPivot.rotation.z = THREE.MathUtils.lerp(sharkRollPivot.rotation.z, Math.PI - 0.15, delta * 0.9);
+        sharkRollPivot.rotation.x = THREE.MathUtils.lerp(sharkRollPivot.rotation.x, 0, delta * 1.0);
       } else if (shakeOffTimer > 0) {
         shakeOffTimer = Math.max(0, shakeOffTimer - delta);
         const progress = 1 - (shakeOffTimer / 2.4);
         sharkRollPivot.rotation.z = Math.sin(progress * Math.PI * 3) * 0.95;
         tailPivot.rotation.y = Math.sin(time * 18) * 0.55;
         jawPivot.rotation.x = 0.35 + Math.abs(Math.sin(time * 14)) * 0.2;
-        sharkColossus.position.y = 2.6 + Math.sin(time * 12) * 0.9;
 
         if (ctx.standingMesh && ctx.standingMesh.userData.isSharkPart) {
           const flingDir = new THREE.Vector3(Math.cos(time * 13), 0.78, Math.sin(time * 13)).normalize();
@@ -165,45 +201,59 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
           ctx.setAlert('', '#c0392b');
         }
       } else {
-        stateTimer += delta;
-        if (swimState === 'cruise' && stateTimer > 5.0) {
-          swimState = 'surface';
-          stateTimer = 0;
-          ctx.setAlert('サメ型巨像が海面へ大きく浮上した！飛び乗るチャンス！', '#1a5c38');
-        } else if (swimState === 'surface' && stateTimer > 5.5) {
-          swimState = 'cruise';
-          stateTimer = 0;
-          ctx.setAlert('', '#1a5c38');
+        const playerOnShark = Boolean(
+          ctx.isGrabbing || (ctx.standingMesh && ctx.standingMesh.userData.isSharkPart)
+        );
+
+        if (playerOnShark) {
+          modeTimer += delta;
+          if (modeTimer >= nextModeDuration) {
+            chooseNextOceanPattern(ctx, false);
+          }
+        } else {
+          // プレイヤーが海面にいるときは掴みやすい高さで周囲を回遊する
+          hasMountedOnce = false;
+          swimMode = 'surface';
+          targetDepthY = 1.4 + Math.sin(time * 1.8) * 0.9;
         }
 
-        const isSurfacing = (swimState === 'surface');
-        const speed = isSurfacing ? 12.5 : 16.5;
+        const speed = (swimMode === 'dive') ? 17.5 : 13.0;
         const playerPos = ctx.playerPos || new THREE.Vector3(0, 0, 0);
         const toX = playerPos.x - sharkColossus.position.x;
         const toZ = playerPos.z - sharkColossus.position.z;
         const distFromCenter = Math.hypot(sharkColossus.position.x, sharkColossus.position.z);
 
-        if (distFromCenter > 88) {
+        if (distFromCenter > 110) {
           targetYaw = Math.atan2(-sharkColossus.position.x, -sharkColossus.position.z);
+        } else if (playerOnShark) {
+          targetYaw = sharkColossus.rotation.y + delta * (swimMode === 'dive' ? 0.32 : -0.24);
         } else {
-          // プレイヤー周辺を大きく旋回しながら回遊する
-          targetYaw = Math.atan2(toX, toZ) + Math.PI * 0.38;
+          targetYaw = Math.atan2(toX, toZ) + Math.PI * 0.35;
         }
 
-        targetYaw = helpers.avoidPillarsYaw(sharkColossus.position, targetYaw, SHARK_RADIUS, pillarObstacles, 20);
-        sharkColossus.rotation.y = helpers.lerpAngle(sharkColossus.rotation.y, targetYaw, delta * 1.9);
+        sharkColossus.rotation.y = helpers.lerpAngle(sharkColossus.rotation.y, targetYaw, delta * 1.8);
         sharkColossus.translateZ(delta * speed);
 
-        // 海柱を絶対にすり抜けないハード押し戻し
-        helpers.resolveCirclePillars(sharkColossus.position, SHARK_RADIUS, pillarObstacles, 0, 1.8);
+        // 潜水・浮上の滑らかな垂直移動＋ピッチ角
+        const prevY = sharkColossus.position.y;
+        const desiredY = targetDepthY + Math.sin(time * 2.0) * 0.55;
+        sharkColossus.position.y = THREE.MathUtils.lerp(sharkColossus.position.y, desiredY, delta * 1.6);
+        const vy = (sharkColossus.position.y - prevY) / Math.max(delta, 0.001);
+        const desiredPitch = THREE.MathUtils.clamp(-vy * 0.055, -0.45, 0.45);
+        sharkRollPivot.rotation.x = THREE.MathUtils.lerp(sharkRollPivot.rotation.x, desiredPitch, delta * 3.0);
 
-        // 浮上・潜航の上下波乗りアニメーション
-        const targetY = isSurfacing ? (2.8 + Math.sin(time * 2.2) * 0.6) : (0.5 + Math.sin(time * 2.6) * 0.5);
-        sharkColossus.position.y = THREE.MathUtils.lerp(sharkColossus.position.y, targetY, delta * 2.5);
         sharkRollPivot.rotation.z = THREE.MathUtils.lerp(sharkRollPivot.rotation.z, Math.sin(time * 1.8) * 0.08, delta * 3);
-        tailPivot.rotation.y = Math.sin(time * (isSurfacing ? 5.2 : 6.8)) * 0.36;
-        jawPivot.rotation.x = isSurfacing ? 0.12 : 0.05;
+        tailPivot.rotation.y = Math.sin(time * (swimMode === 'dive' ? 7.2 : 5.2)) * 0.38;
+        jawPivot.rotation.x = (swimMode === 'surface') ? 0.14 : 0.05;
       }
+
+      // 海面の波しぶきリングをサメの直上に表示（深く潜ると薄くなる）
+      sharkWake.position.x = sharkColossus.position.x;
+      sharkWake.position.z = sharkColossus.position.z;
+      const depthFade = THREE.MathUtils.clamp(1 - Math.abs(sharkColossus.position.y) / 14, 0.08, 0.65);
+      wakeMat.opacity = depthFade;
+      const wakeScale = 1 + Math.sin(time * 3.5) * 0.08;
+      sharkWake.scale.set(wakeScale, wakeScale, 1);
 
       sharkColossus.updateMatrixWorld(true);
     }

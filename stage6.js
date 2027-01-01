@@ -92,10 +92,24 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
   let owlState = 'perched'; // 'perched' | 'takingOff' | 'gliding' | 'returning'
   let currentPerchIndex = 0;
   let flightAngle = 0;
-  let rollTimer = 0;
-  const ROLL_DURATION = 2.1;
+  let acrobaticTimer = 0;
+  let acrobaticType = 'roll'; // 'roll' (360度横回転) | 'loop' (宙返りループ)
+  let loopBaseY = 56;
+  const ACROBATIC_DURATION = 2.2;
+  let randomAcroCooldown = 6.5;
   let groundWaitTimer = 0;
   let perchIdleTimer = 0;
+
+  function triggerRandomAcrobatic(ctx) {
+    acrobaticType = (Math.random() < 0.5) ? 'roll' : 'loop';
+    acrobaticTimer = ACROBATIC_DURATION;
+    loopBaseY = Math.max(46, owlColossus.position.y);
+    if (acrobaticType === 'roll') {
+      ctx.setAlert('⚠ フクロウ型巨像が360度横回転で暴れている！しがみつけ！', '#c0392b');
+    } else {
+      ctx.setAlert('⚠ フクロウ型巨像が宙返り（ループ）で暴れている！しがみつけ！', '#c0392b');
+    }
+  }
 
   function pickRandomPerchIndex(excludeIndex) {
     const candidates = [];
@@ -118,7 +132,9 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
       owlState = 'perched';
       currentPerchIndex = Math.floor(Math.random() * perchPositions.length);
       const startPerch = perchPositions[currentPerchIndex];
-      rollTimer = 0;
+      acrobaticTimer = 0;
+      acrobaticType = 'roll';
+      randomAcroCooldown = 6.5;
       groundWaitTimer = 0;
       perchIdleTimer = 0;
 
@@ -142,17 +158,16 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
     },
 
     onWeakPointHit(ctx) {
-      rollTimer = ROLL_DURATION;
       if (owlState === 'perched') owlState = 'takingOff';
-      ctx.setAlert('⚠ フクロウ型巨像が急旋回ロールで暴れている！しがみつけ！', '#c0392b');
+      triggerRandomAcrobatic(ctx);
     },
 
     onDefeated() {
-      rollTimer = 0;
+      acrobaticTimer = 0;
     },
 
     isShaking() {
-      return rollTimer > 0;
+      return acrobaticTimer > 0;
     },
 
     update(delta, time, ctx) {
@@ -211,11 +226,20 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
         owlColossus.rotation.y = helpers.lerpAngle(owlColossus.rotation.y, flightAngle - Math.PI / 2, delta * 3);
         owlColossus.rotation.x = THREE.MathUtils.lerp(owlColossus.rotation.x, 0, delta * 2);
 
-        const flapFreq = (rollTimer > 0) ? 7.0 : 2.1;
+        const flapFreq = (acrobaticTimer > 0) ? 7.0 : 2.1;
         const flap = Math.sin(time * flapFreq);
         owlLeftWingPivot.rotation.z = flap * 0.36;
         owlRightWingPivot.rotation.z = -flap * 0.36;
         owlHeadPivot.rotation.y = Math.sin(time * 1.2) * 0.25;
+
+        // 飛行中にプレイヤーが乗っているときもランダムで横回転か宙返りを繰り出す
+        if (acrobaticTimer === 0 && (ctx.isGrabbing || (ctx.standingMesh && ctx.standingMesh.userData.isOwlPart))) {
+          randomAcroCooldown -= delta;
+          if (randomAcroCooldown <= 0) {
+            randomAcroCooldown = 7.0 + Math.random() * 4.0;
+            triggerRandomAcrobatic(ctx);
+          }
+        }
 
         if (!ctx.isGrabbing && !ctx.standingMesh && ctx.isGrounded) {
           groundWaitTimer += delta;
@@ -264,23 +288,37 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
         helpers.resolveFlyingPillars(owlColossus.position, 22, pillarObstacles, ignoreIdx);
       }
 
-      // 360度横回転ロール
-      if (rollTimer > 0) {
-        rollTimer = Math.max(0, rollTimer - delta);
-        const progress = 1 - (rollTimer / ROLL_DURATION);
-        owlRollPivot.rotation.z = -progress * Math.PI * 2;
+      // 360度横回転（ロール）または宙返り（ループ）をランダム実行
+      if (acrobaticTimer > 0) {
+        acrobaticTimer = Math.max(0, acrobaticTimer - delta);
+        const progress = 1 - (acrobaticTimer / ACROBATIC_DURATION);
+
+        if (acrobaticType === 'roll') {
+          owlRollPivot.rotation.z = -progress * Math.PI * 2;
+          owlRollPivot.rotation.x = THREE.MathUtils.lerp(owlRollPivot.rotation.x, 0, delta * 6);
+        } else {
+          // 360度宙返り（縦ループ）＋ループ軌道の上下アーク
+          owlRollPivot.rotation.x = -progress * Math.PI * 2;
+          owlRollPivot.rotation.z = THREE.MathUtils.lerp(owlRollPivot.rotation.z, 0, delta * 6);
+          owlColossus.position.y = loopBaseY + Math.sin(progress * Math.PI) * 18.0;
+        }
 
         if (ctx.standingMesh && ctx.standingMesh.userData.isOwlPart) {
           const flingDir = new THREE.Vector3(Math.cos(time * 12), 0.65, Math.sin(time * 12)).normalize();
-          ctx.flingPlayer(flingDir, 18, '状態：【回転で振り落とされた！】R1/R2(Shift)でしがみついて！');
+          const msg = (acrobaticType === 'roll')
+            ? '状態：【360度横回転で振り落とされた！】R1/R2(Shift)でしがみついて！'
+            : '状態：【宙返りで振り落とされた！】R1/R2(Shift)でしがみついて！';
+          ctx.flingPlayer(flingDir, 18, msg);
         }
 
-        if (rollTimer === 0) {
+        if (acrobaticTimer === 0) {
           owlRollPivot.rotation.z = 0;
+          owlRollPivot.rotation.x = 0;
           ctx.setAlert('', '#c0392b');
         }
       } else {
         owlRollPivot.rotation.z = THREE.MathUtils.lerp(owlRollPivot.rotation.z, 0, delta * 5);
+        owlRollPivot.rotation.x = THREE.MathUtils.lerp(owlRollPivot.rotation.x, 0, delta * 5);
       }
 
       owlColossus.updateMatrixWorld(true);

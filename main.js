@@ -5,7 +5,7 @@
   const bossHpBar = document.getElementById('boss-hp-bar');
   const bossAlertEl = document.getElementById('boss-alert');
   const stageButtons = {};
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 11; i++) {
     stageButtons[i] = document.getElementById(`btn-stage-${i}`);
   }
 
@@ -52,6 +52,11 @@
     giraffeSpot: new THREE.MeshStandardMaterial({ color: 0x5a4228, roughness: 0.9 }),
     sharkSkin: new THREE.MeshStandardMaterial({ color: 0x465b6b, roughness: 0.5, metalness: 0.15 }),
     sharkBelly: new THREE.MeshStandardMaterial({ color: 0xc8d2d8, roughness: 0.65 }),
+    frogSkin: new THREE.MeshStandardMaterial({ color: 0x3b6e3c, roughness: 0.55 }),
+    frogBelly: new THREE.MeshStandardMaterial({ color: 0x9bb37a, roughness: 0.7 }),
+    boarFur: new THREE.MeshStandardMaterial({ color: 0x4a3b31, roughness: 0.95 }),
+    tusk: new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.5 }),
+    elephantSkin: new THREE.MeshStandardMaterial({ color: 0x6c6a66, roughness: 0.88 }),
     eye: new THREE.MeshBasicMaterial({ color: 0xffaa22 }),
     weakPoint: new THREE.MeshBasicMaterial({ color: 0x00ffff }),
     ground: new THREE.MeshStandardMaterial({ color: 0x9c9484, roughness: 0.9 }),
@@ -208,7 +213,10 @@
     5: window.createStage5(scene, mats, makePart, helpers),
     6: window.createStage6(scene, mats, makePart, helpers),
     7: window.createStage7(scene, mats, makePart, helpers),
-    8: window.createStage8(scene, mats, makePart, helpers)
+    8: window.createStage8(scene, mats, makePart, helpers),
+    9: window.createStage9(scene, mats, makePart, helpers),
+    10: window.createStage10(scene, mats, makePart, helpers),
+    11: window.createStage11(scene, mats, makePart, helpers)
   };
   const TOTAL_STAGES = Object.keys(stages).length;
   let activeStage = stages[1];
@@ -224,6 +232,7 @@
   const velocity = new THREE.Vector3(0, 0, 0);
   let isGrounded = true;
   let isGrabbing = false;
+  let isGrabbingTop = false;
   let grabbedMesh = null;
   let standingMesh = null;
 
@@ -311,6 +320,7 @@
     playerGroup.rotation.set(0, 0, 0);
     playerMesh.material = playerNormalMat;
     isGrabbing = false;
+    isGrabbingTop = false;
     grabbedMesh = null;
     standingMesh = null;
   }
@@ -341,6 +351,7 @@
     if (!stages[stageNum]) return;
     Object.values(stages).forEach((s) => { s.group.visible = (s.id === stageNum); });
     activeStage = stages[stageNum];
+    ground.visible = (activeStage.hideDefaultGround !== true);
     ground.material = activeStage.groundMat;
     bossNameEl.textContent = activeStage.name;
     Object.entries(stageButtons).forEach(([id, btn]) => {
@@ -453,8 +464,10 @@
     if (e.code === 'KeyR' && !e.repeat) resetGame();
     if (e.code.startsWith('Digit') && !e.repeat) {
       const num = parseInt(e.code.slice(5), 10);
-      if (num >= 1 && num <= TOTAL_STAGES) switchStage(num);
+      if (num >= 1 && num <= 9 && num <= TOTAL_STAGES) switchStage(num);
+      else if (num === 0 && TOTAL_STAGES >= 10) switchStage(10);
     }
+    if (e.code === 'Minus' && !e.repeat && TOTAL_STAGES >= 11) switchStage(11);
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -561,6 +574,14 @@
 
   function releaseGrab() {
     if (!isGrabbing) return;
+    if (isGrabbingTop && grabbedMesh) {
+      const mesh = grabbedMesh;
+      const lx = playerGroup.position.x;
+      const lz = playerGroup.position.z;
+      isGrabbingTop = false;
+      standOnMesh(mesh, lx, lz);
+      return;
+    }
     detachToWorld();
     isGrounded = false;
     velocity.set(0, 0, 0);
@@ -569,6 +590,26 @@
 
   function tryGrab() {
     if (isGrabbing) return;
+
+    // すでにパーツの上面（頭頂や背中など）に立っている場合は、そのまま上面にしがみつく
+    if (standingMesh) {
+      const mesh = standingMesh;
+      const p = mesh.geometry.parameters;
+      standingMesh = null;
+      grabbedMesh = mesh;
+      isGrabbing = true;
+      isGrabbingTop = true;
+      playerGroup.position.set(
+        THREE.MathUtils.clamp(playerGroup.position.x, -p.width / 2, p.width / 2),
+        p.height / 2,
+        THREE.MathUtils.clamp(playerGroup.position.z, -p.depth / 2, p.depth / 2)
+      );
+      playerMesh.material = playerGrabMat;
+      velocity.set(0, 0, 0);
+      setStatus('状態：【天辺にしがみつき中！】離さず耐えろ（□/Fで刺す）', '#d9381e');
+      activeStage.onPlayerTouch(mesh, getStageContext());
+      return;
+    }
 
     const pPos = new THREE.Vector3();
     playerGroup.getWorldPosition(pPos);
@@ -588,12 +629,32 @@
     if (closestMesh) {
       standingMesh = null;
       closestMesh.attach(playerGroup);
-      snapPlayerToMeshSurface(closestMesh);
+      const p = closestMesh.geometry.parameters;
+      const hw = p.width / 2;
+      const hh = p.height / 2;
+      const hd = p.depth / 2;
+
+      // 空中から上面付近で掴んだ場合も側面へ飛ばさず上面に吸着する
+      if (playerGroup.position.y >= hh - 0.45 &&
+          Math.abs(playerGroup.position.x) <= hw + 0.25 &&
+          Math.abs(playerGroup.position.z) <= hd + 0.25) {
+        isGrabbingTop = true;
+        playerGroup.position.set(
+          THREE.MathUtils.clamp(playerGroup.position.x, -hw, hw),
+          hh,
+          THREE.MathUtils.clamp(playerGroup.position.z, -hd, hd)
+        );
+        setStatus('状態：【天辺にしがみつき中！】離さず耐えろ（□/Fで刺す）', '#d9381e');
+      } else {
+        isGrabbingTop = false;
+        snapPlayerToMeshSurface(closestMesh);
+        setStatus('状態：【しがみつき中！】スティック/WASDでよじ登り（□/Fで刺す）', '#d9381e');
+      }
+
       playerMesh.material = playerGrabMat;
       isGrabbing = true;
       grabbedMesh = closestMesh;
       velocity.set(0, 0, 0);
-      setStatus('状態：【しがみつき中！】スティック/WASDでよじ登り（□/Fで刺す）', '#d9381e');
       activeStage.onPlayerTouch(closestMesh, getStageContext());
     }
   }
@@ -754,42 +815,61 @@
     const isShaking = activeStage.isShaking();
 
     if (isGrabbing && grabbedMesh) {
-      const climbSpeed = (isShaking ? 2.8 : 7.5) * delta;
-      tmpMoveWorld.set(0, 0, 0)
-        .addScaledVector(tmpRight, moveX * climbSpeed)
-        .addScaledVector(tmpWorldUp, moveY * climbSpeed);
-
       grabbedMesh.getWorldQuaternion(tmpParentQuat);
       tmpInvParentQuat.copy(tmpParentQuat).invert();
-      tmpMoveWorld.applyQuaternion(tmpInvParentQuat);
 
-      playerGroup.position.add(tmpMoveWorld);
+      if (isGrabbingTop) {
+        // 上面（頭頂・背中など）にしがみつきながら移動
+        const topCrawlSpeed = (isShaking ? 1.8 : 5.2) * delta;
+        tmpMoveWorld.set(0, 0, 0)
+          .addScaledVector(tmpForward, moveY * topCrawlSpeed)
+          .addScaledVector(tmpRight, moveX * topCrawlSpeed);
+        tmpMoveWorld.applyQuaternion(tmpInvParentQuat);
 
-      const p = grabbedMesh.geometry.parameters;
-      if (!isShaking && moveY > 0.2 && (playerGroup.position.y + PLAYER_HALF_H) >= p.height / 2 - 0.15) {
-        standOnMesh(grabbedMesh, playerGroup.position.x, playerGroup.position.z);
+        const p = grabbedMesh.geometry.parameters;
+        const hw = p.width / 2;
+        const hh = p.height / 2;
+        const hd = p.depth / 2;
+
+        playerGroup.position.x = THREE.MathUtils.clamp(playerGroup.position.x + tmpMoveWorld.x, -hw, hw);
+        playerGroup.position.z = THREE.MathUtils.clamp(playerGroup.position.z + tmpMoveWorld.z, -hd, hd);
+        playerGroup.position.y = hh;
+        playerGroup.quaternion.copy(tmpInvParentQuat);
       } else {
-        const pWorld = new THREE.Vector3();
-        playerGroup.getWorldPosition(pWorld);
-        pWorld.y += PLAYER_HALF_H;
+        const climbSpeed = (isShaking ? 2.8 : 7.5) * delta;
+        tmpMoveWorld.set(0, 0, 0)
+          .addScaledVector(tmpRight, moveX * climbSpeed)
+          .addScaledVector(tmpWorldUp, moveY * climbSpeed);
+        tmpMoveWorld.applyQuaternion(tmpInvParentQuat);
 
-        let bestMesh = grabbedMesh;
-        let bestDist = getDistanceToMeshLocal(grabbedMesh, pWorld).dist;
-        for (const mesh of activeStage.parts) {
-          if (mesh === grabbedMesh) continue;
-          const info = getDistanceToMeshLocal(mesh, pWorld);
-          if (info.dist < bestDist && info.dist < 1.1) {
-            bestDist = info.dist;
-            bestMesh = mesh;
+        playerGroup.position.add(tmpMoveWorld);
+
+        const p = grabbedMesh.geometry.parameters;
+        if (!isShaking && moveY > 0.2 && (playerGroup.position.y + PLAYER_HALF_H) >= p.height / 2 - 0.15) {
+          standOnMesh(grabbedMesh, playerGroup.position.x, playerGroup.position.z);
+        } else {
+          const pWorld = new THREE.Vector3();
+          playerGroup.getWorldPosition(pWorld);
+          pWorld.y += PLAYER_HALF_H;
+
+          let bestMesh = grabbedMesh;
+          let bestDist = getDistanceToMeshLocal(grabbedMesh, pWorld).dist;
+          for (const mesh of activeStage.parts) {
+            if (mesh === grabbedMesh) continue;
+            const info = getDistanceToMeshLocal(mesh, pWorld);
+            if (info.dist < bestDist && info.dist < 1.1) {
+              bestDist = info.dist;
+              bestMesh = mesh;
+            }
           }
-        }
-        if (bestMesh !== grabbedMesh) {
-          bestMesh.attach(playerGroup);
-          grabbedMesh = bestMesh;
-          activeStage.onPlayerTouch(bestMesh, getStageContext());
-        }
+          if (bestMesh !== grabbedMesh) {
+            bestMesh.attach(playerGroup);
+            grabbedMesh = bestMesh;
+            activeStage.onPlayerTouch(bestMesh, getStageContext());
+          }
 
-        snapPlayerToMeshSurface(grabbedMesh);
+          snapPlayerToMeshSurface(grabbedMesh);
+        }
       }
     } else if (standingMesh) {
       const walkOnSpeed = 9.0 * delta;
