@@ -214,6 +214,10 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
       return shakeOffTimer > 0 || frogState === 'landShake';
     },
 
+    isPlayerImmobilized() {
+      return frogState === 'landShake';
+    },
+
     update(delta, time, ctx) {
       if (tongueCooldown > 0) {
         tongueCooldown = Math.max(0, tongueCooldown - delta);
@@ -375,6 +379,7 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
             frogColossus.position.y = 0;
             frogState = 'landShake';
             stateTimer = 0;
+            ctx.setAlert('💥 蛙型巨像が着地！激しい揺れで身動きが取れない！', '#c0392b');
             if (ctx.standingMesh && ctx.standingMesh.userData.isFrogPart) {
               const flingDir = new THREE.Vector3(Math.cos(time * 10), 0.85, Math.sin(time * 10)).normalize();
               ctx.flingPlayer(flingDir, 18, '状態：【着地の衝撃で振り落とされた！】空中でR1/R2(Shift)を押し続けて！');
@@ -382,12 +387,14 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
           }
         } else if (frogState === 'landShake') {
           stateTimer += delta;
-          bodyPivot.position.y = 3.8 + Math.sin(stateTimer * 28) * 0.45;
-          bodyPivot.rotation.x = Math.sin(stateTimer * 24) * 0.16;
+          bodyPivot.position.y = 3.8 + Math.sin(stateTimer * 30) * 0.65;
+          bodyPivot.rotation.x = Math.sin(stateTimer * 24) * 0.2;
+          bodyPivot.rotation.z = Math.cos(stateTimer * 20) * 0.16;
           backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, 0.15, delta * 8);
           backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, 0.15, delta * 8);
 
-          if (stateTimer >= 0.75) {
+          if (stateTimer >= 1.65) {
+            bodyPivot.rotation.set(0, 0, 0);
             frogState = 'idle';
             stateTimer = 0;
             if (shakeOffTimer === 0) ctx.setAlert('', '#1a5c38');

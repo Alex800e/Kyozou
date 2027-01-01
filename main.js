@@ -437,6 +437,7 @@
 
   function doJump() {
     if (isTrapped) return;
+    if (activeStage.isPlayerImmobilized && activeStage.isPlayerImmobilized(getStageContext())) return;
     if (isGrounded || standingMesh || isGrabbing) {
       detachToWorld();
       velocity.set(0, 13.5, 0);
@@ -880,6 +881,11 @@
 
     // --- プレイヤーの移動処理 ---
     const isShaking = activeStage.isShaking();
+    const isImmobilized = Boolean(activeStage.isPlayerImmobilized && activeStage.isPlayerImmobilized(getStageContext()));
+    if (isImmobilized) {
+      moveX = 0;
+      moveY = 0;
+    }
 
     if (isTrapped) {
       // 捕獲中（例：蛙の口の中）は移動不可・刺突で脱出待ち

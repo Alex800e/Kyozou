@@ -97,19 +97,20 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
   const backRightLeg = createBoarLeg(-4.0, -5.8);
 
   const BOAR_RADIUS = 24.0;
-  let aiState = 'patrol'; // 'patrol' | 'ramPillar' | 'frozen'
+  let aiState = 'patrol'; // 'patrol' | 'windup' | 'ramPillar' | 'frozen'
   let stateTimer = 0;
   let targetPillar = null;
   let forceFlingOnImpact = false;
   let targetYaw = 0;
 
-  function findNearestPillar(pos) {
+  // 迫力のある大突進のため、最も遠い柱をターゲットに選ぶ
+  function findFarthestPillar(pos) {
     let best = ramTargetPillars[0];
-    let bestDist = Infinity;
+    let maxDist = -1;
     for (const p of ramTargetPillars) {
       const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-      if (d > 26 && d < bestDist) {
-        bestDist = d;
+      if (d > maxDist) {
+        maxDist = d;
         best = p;
       }
     }
@@ -117,15 +118,11 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
   }
 
   function startPillarRam(ctx, forceFling) {
-    targetPillar = findNearestPillar(boarColossus.position);
-    aiState = 'ramPillar';
+    targetPillar = findFarthestPillar(boarColossus.position);
+    aiState = 'windup';
     stateTimer = 0;
     forceFlingOnImpact = forceFling;
-    if (forceFling) {
-      ctx.setAlert('⚠ 弱点を突かれた猪型巨像が柱へ猛突進！衝撃で吹き飛ばされるぞ！', '#c0392b');
-    } else {
-      ctx.setAlert('⚠ 猪型巨像が柱へ向かって猛突進！しがみついて耐えろ！', '#c0392b');
-    }
+    ctx.setAlert('⚠ 猪型巨像が後ずさりしながら前足で地面を蹴っている…遠い柱へ猛突進するぞ！', '#c0392b');
   }
 
   return {
@@ -169,7 +166,7 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
     },
 
     isShaking() {
-      return aiState === 'ramPillar';
+      return aiState === 'ramPillar' || aiState === 'windup';
     },
 
     update(delta, time, ctx) {
@@ -185,25 +182,60 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
         );
         const playerPos = ctx.playerPos || new THREE.Vector3(0, 0, 0);
 
-        if (aiState === 'ramPillar' && targetPillar) {
+        if (aiState === 'windup' && targetPillar) {
+          // 予備動作：遠い柱を狙って後ずさりしながら、前足で地面を力強く蹴る！
+          const toX = targetPillar.x - boarColossus.position.x;
+          const toZ = targetPillar.z - boarColossus.position.z;
+          const ramYaw = Math.atan2(toX, toZ);
+
+          boarColossus.rotation.y = helpers.lerpAngle(boarColossus.rotation.y, ramYaw, delta * 5.0);
+          // ゆっくり後ずさりする
+          boarColossus.translateZ(-delta * 6.5);
+          helpers.resolveCirclePillars(boarColossus.position, BOAR_RADIUS, pillarObstacles, 0, 2.0);
+
+          // 前足で地面をザッザッと蹴るアニメーション＋頭を低く構える
+          const pawPhase = stateTimer * 14.0;
+          frontRightLeg.rotation.x = -0.35 + Math.max(0, Math.sin(pawPhase)) * 1.15;
+          frontLeftLeg.rotation.x = -0.15 + Math.max(0, Math.sin(pawPhase + Math.PI)) * 0.55;
+          backLeftLeg.rotation.x = THREE.MathUtils.lerp(backLeftLeg.rotation.x, -0.25, delta * 6);
+          backRightLeg.rotation.x = THREE.MathUtils.lerp(backRightLeg.rotation.x, -0.25, delta * 6);
+          headPivot.rotation.x = 0.36 + Math.sin(pawPhase) * 0.1;
+          bodyPivot.position.y = 6.9 + Math.abs(Math.sin(pawPhase)) * 0.25;
+          bodyPivot.rotation.x = 0.1;
+
+          if (stateTimer >= 1.55) {
+            aiState = 'ramPillar';
+            stateTimer = 0;
+            bodyPivot.rotation.x = 0;
+            if (forceFlingOnImpact) {
+              ctx.setAlert('🔥 弱点を突かれた猪型巨像が遠い柱へ超高速突進！吹き飛ばされるぞ！', '#c0392b');
+            } else {
+              ctx.setAlert('🔥 猪型巨像が遠い柱へ向かって大突進！しがみついて耐えろ！', '#c0392b');
+            }
+          }
+        } else if (aiState === 'ramPillar' && targetPillar) {
           const toX = targetPillar.x - boarColossus.position.x;
           const toZ = targetPillar.z - boarColossus.position.z;
           const distToPillar = Math.hypot(toX, toZ);
-          const ramYaw = Math.atan2(toX, toZ);
+          let ramYaw = Math.atan2(toX, toZ);
+
+          // 途中の別の柱は避けつつ、ターゲットの遠い柱へ一直線に大突進！
+          const otherPillars = pillarObstacles.filter((p) => p !== targetPillar);
+          ramYaw = helpers.avoidPillarsYaw(boarColossus.position, ramYaw, BOAR_RADIUS, otherPillars, 18);
 
           boarColossus.rotation.y = helpers.lerpAngle(boarColossus.rotation.y, ramYaw, delta * 4.5);
-          boarColossus.translateZ(delta * 30.0);
+          boarColossus.translateZ(delta * 42.0);
 
-          const phase = time * 12.0;
-          frontLeftLeg.rotation.x = Math.sin(phase) * 0.72;
-          frontRightLeg.rotation.x = Math.sin(phase + 0.35) * 0.72;
-          backLeftLeg.rotation.x = -Math.sin(phase) * 0.72;
-          backRightLeg.rotation.x = -Math.sin(phase + 0.35) * 0.72;
-          headPivot.rotation.x = THREE.MathUtils.lerp(headPivot.rotation.x, 0.32, delta * 6);
-          bodyPivot.position.y = 7.4 + Math.abs(Math.sin(phase)) * 0.9;
+          const phase = time * 15.0;
+          frontLeftLeg.rotation.x = Math.sin(phase) * 0.8;
+          frontRightLeg.rotation.x = Math.sin(phase + 0.35) * 0.8;
+          backLeftLeg.rotation.x = -Math.sin(phase) * 0.8;
+          backRightLeg.rotation.x = -Math.sin(phase + 0.35) * 0.8;
+          headPivot.rotation.x = THREE.MathUtils.lerp(headPivot.rotation.x, 0.35, delta * 6);
+          bodyPivot.position.y = 7.4 + Math.abs(Math.sin(phase)) * 1.1;
 
-          const impactDist = BOAR_RADIUS + targetPillar.radius + 2.5;
-          if (distToPillar <= impactDist || stateTimer > 5.0) {
+          const impactDist = BOAR_RADIUS + targetPillar.radius + 2.8;
+          if (distToPillar <= impactDist || stateTimer > 9.0) {
             helpers.resolveCirclePillars(boarColossus.position, BOAR_RADIUS, pillarObstacles, 0, 2.0);
             aiState = 'frozen';
             stateTimer = 0;
@@ -211,14 +243,14 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
             // 弱点を突いた突進なら掴んでいても絶対に吹き飛ばす！通常突進は立っていれば吹き飛ばす
             if (forceFlingOnImpact && playerOnBoar) {
               const flingDir = new THREE.Vector3(Math.sin(boarColossus.rotation.y), 0.85, Math.cos(boarColossus.rotation.y)).normalize();
-              ctx.flingPlayer(flingDir, 30, '状態：【柱への激突で吹き飛ばされた！】猪は3秒間動けない！');
+              ctx.flingPlayer(flingDir, 32, '状態：【柱への激突で吹き飛ばされた！】猪は3秒間動けない！');
             } else if (!forceFlingOnImpact && ctx.standingMesh && ctx.standingMesh.userData.isBoarPart) {
               const flingDir = new THREE.Vector3(Math.sin(boarColossus.rotation.y), 0.85, Math.cos(boarColossus.rotation.y)).normalize();
               ctx.flingPlayer(flingDir, 24, '状態：【柱への激突で吹き飛ばされた！】R1/R2(Shift)でしがみついて！');
             }
 
             forceFlingOnImpact = false;
-            ctx.setAlert('💥 猪型巨像が柱に激突！3秒間その場で固まっている！', '#1a5c38');
+            ctx.setAlert('💥 猪型巨像が遠い柱に大激突！3秒間その場で固まっている！', '#1a5c38');
           } else {
             helpers.resolveCirclePillars(boarColossus.position, BOAR_RADIUS, pillarObstacles, 0, 2.0);
           }
