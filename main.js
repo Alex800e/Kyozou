@@ -318,6 +318,7 @@
       scene.attach(playerGroup);
     }
     playerGroup.rotation.set(0, 0, 0);
+    playerGroup.scale.set(1, 1, 1);
     playerMesh.material = playerNormalMat;
     isGrabbing = false;
     isGrabbingTop = false;
@@ -339,8 +340,10 @@
     return {
       bossDefeated,
       isGrabbing,
+      grabbedMesh,
       standingMesh,
       isGrounded,
+      activeWeakIndex,
       playerPos: stagePlayerPos,
       setAlert,
       flingPlayer
@@ -427,7 +430,7 @@
     playerWorld.y += PLAYER_HALF_H;
     activeWp.mesh.getWorldPosition(weakWorld);
 
-    if (playerWorld.distanceTo(weakWorld) < 5.0) {
+    if (playerWorld.distanceTo(weakWorld) < 6.8) {
       bossHp = Math.max(0, bossHp - STAB_DAMAGE);
       weakFlashTimer = 0.45;
 
@@ -471,9 +474,21 @@
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-  // 7. 当たり判定＆表面吸着
-  function getDistanceToMeshLocal(mesh, worldPoint) {
+  // 7. 当たり判定＆表面吸着（2倍スケール等のワールドスケール完全対応＋めり込み防止）
+  const tmpWorldScale = new THREE.Vector3(1, 1, 1);
+
+  function getMeshScale(mesh) {
     mesh.updateWorldMatrix(true, false);
+    mesh.getWorldScale(tmpWorldScale);
+    return {
+      x: Math.max(0.001, Math.abs(tmpWorldScale.x)),
+      y: Math.max(0.001, Math.abs(tmpWorldScale.y)),
+      z: Math.max(0.001, Math.abs(tmpWorldScale.z))
+    };
+  }
+
+  function getDistanceToMeshLocal(mesh, worldPoint) {
+    const sc = getMeshScale(mesh);
     const localPoint = mesh.worldToLocal(worldPoint.clone());
     const p = mesh.geometry.parameters;
     const hw = p.width / 2;
@@ -485,75 +500,91 @@
       THREE.MathUtils.clamp(localPoint.y, -hh, hh),
       THREE.MathUtils.clamp(localPoint.z, -hd, hd)
     );
-    return { dist: localPoint.distanceTo(clamped), localPoint, clamped, hw, hh, hd };
+    const dx = (localPoint.x - clamped.x) * sc.x;
+    const dy = (localPoint.y - clamped.y) * sc.y;
+    const dz = (localPoint.z - clamped.z) * sc.z;
+    return { dist: Math.hypot(dx, dy, dz), localPoint, clamped, hw, hh, hd, sc };
   }
 
   function snapPlayerToMeshSurface(mesh) {
+    const sc = getMeshScale(mesh);
     const p = mesh.geometry.parameters;
     const hw = p.width / 2;
     const hh = p.height / 2;
     const hd = p.depth / 2;
 
+    // ワールド半径＋微小マージンをローカル空間へ変換し、めり込みを完全に防ぐ
+    const skin = PLAYER_RADIUS + 0.12;
+    const rx = skin / sc.x;
+    const rz = skin / sc.z;
+    const halfH = PLAYER_HALF_H / sc.y;
+
     let cx = playerGroup.position.x;
-    let cy = THREE.MathUtils.clamp(playerGroup.position.y + PLAYER_HALF_H, -hh, hh);
+    let cy = THREE.MathUtils.clamp(playerGroup.position.y + halfH, -hh, hh);
     let cz = playerGroup.position.z;
 
     const dx = Math.abs(cx) - hw;
     const dz = Math.abs(cz) - hd;
 
-    if (dx < PLAYER_RADIUS && dz < PLAYER_RADIUS) {
-      if ((hw - Math.abs(cx)) < (hd - Math.abs(cz))) {
-        cx = (cx >= 0 ? 1 : -1) * (hw + PLAYER_RADIUS);
-        cz = THREE.MathUtils.clamp(cz, -hd - PLAYER_RADIUS, hd + PLAYER_RADIUS);
+    if (dx < rx && dz < rz) {
+      if ((hw - Math.abs(cx)) * sc.x < (hd - Math.abs(cz)) * sc.z) {
+        cx = (cx >= 0 ? 1 : -1) * (hw + rx);
+        cz = THREE.MathUtils.clamp(cz, -hd - rz, hd + rz);
       } else {
-        cz = (cz >= 0 ? 1 : -1) * (hd + PLAYER_RADIUS);
-        cx = THREE.MathUtils.clamp(cx, -hw - PLAYER_RADIUS, hw + PLAYER_RADIUS);
+        cz = (cz >= 0 ? 1 : -1) * (hd + rz);
+        cx = THREE.MathUtils.clamp(cx, -hw - rx, hw + rx);
       }
     } else {
-      cx = THREE.MathUtils.clamp(cx, -hw - PLAYER_RADIUS, hw + PLAYER_RADIUS);
-      cz = THREE.MathUtils.clamp(cz, -hd - PLAYER_RADIUS, hd + PLAYER_RADIUS);
+      cx = THREE.MathUtils.clamp(cx, -hw - rx, hw + rx);
+      cz = THREE.MathUtils.clamp(cz, -hd - rz, hd + rz);
     }
 
-    playerGroup.position.set(cx, cy - PLAYER_HALF_H, cz);
+    playerGroup.position.set(cx, cy - halfH, cz);
   }
 
-  function resolveColossusCollisions(ignoreMesh = null) {
+  function resolveColossusCollisions(ignoreMesh = null, allowStand = true) {
     const footWorld = new THREE.Vector3();
     playerGroup.getWorldPosition(footWorld);
 
     for (const mesh of activeStage.parts) {
       if (mesh === ignoreMesh) continue;
 
-      mesh.updateWorldMatrix(true, false);
+      const sc = getMeshScale(mesh);
       const localFoot = mesh.worldToLocal(footWorld.clone());
       const p = mesh.geometry.parameters;
       const hw = p.width / 2;
       const hh = p.height / 2;
       const hd = p.depth / 2;
 
-      if (Math.abs(localFoot.x) >= hw + PLAYER_RADIUS || Math.abs(localFoot.z) >= hd + PLAYER_RADIUS) continue;
+      const skin = PLAYER_RADIUS + 0.08;
+      const rx = skin / sc.x;
+      const rz = skin / sc.z;
+      const lh = PLAYER_HEIGHT / sc.y;
+
+      if (Math.abs(localFoot.x) >= hw + rx || Math.abs(localFoot.z) >= hd + rz) continue;
 
       const playerBottom = localFoot.y;
-      const playerTop = localFoot.y + PLAYER_HEIGHT;
+      const playerTop = localFoot.y + lh;
 
-      if (!ignoreMesh && velocity.y <= 0 && playerBottom >= hh - 0.75 && playerBottom <= hh + 0.45) {
-        if (Math.abs(localFoot.x) <= hw + 0.15 && Math.abs(localFoot.z) <= hd + 0.15) {
+      if (allowStand && !ignoreMesh && velocity.y <= 0 &&
+          playerBottom >= hh - (0.75 / sc.y) && playerBottom <= hh + (0.45 / sc.y)) {
+        if (Math.abs(localFoot.x) <= hw + (0.15 / sc.x) && Math.abs(localFoot.z) <= hd + (0.15 / sc.z)) {
           standOnMesh(mesh, localFoot.x, localFoot.z);
           return;
         }
       }
 
-      if (playerBottom < hh - 0.05 && playerTop > -hh + 0.05) {
-        const penX = (hw + PLAYER_RADIUS) - Math.abs(localFoot.x);
-        const penZ = (hd + PLAYER_RADIUS) - Math.abs(localFoot.z);
-        const penDown = playerTop - (-hh);
+      if (playerBottom < hh - (0.05 / sc.y) && playerTop > -hh + (0.05 / sc.y)) {
+        const penX = ((hw + rx) - Math.abs(localFoot.x)) * sc.x;
+        const penZ = ((hd + rz) - Math.abs(localFoot.z)) * sc.z;
+        const penDown = (playerTop - (-hh)) * sc.y;
 
         if (penX <= penZ && (ignoreMesh || penX <= penDown)) {
-          localFoot.x = (localFoot.x >= 0 ? 1 : -1) * (hw + PLAYER_RADIUS);
+          localFoot.x = (localFoot.x >= 0 ? 1 : -1) * (hw + rx);
         } else if (penZ <= penX && (ignoreMesh || penZ <= penDown)) {
-          localFoot.z = (localFoot.z >= 0 ? 1 : -1) * (hd + PLAYER_RADIUS);
+          localFoot.z = (localFoot.z >= 0 ? 1 : -1) * (hd + rz);
         } else if (!ignoreMesh) {
-          localFoot.y = -hh - PLAYER_HEIGHT;
+          localFoot.y = -hh - lh;
           if (velocity.y > 0) velocity.y = 0;
         }
 
@@ -629,15 +660,16 @@
     if (closestMesh) {
       standingMesh = null;
       closestMesh.attach(playerGroup);
+      const sc = getMeshScale(closestMesh);
       const p = closestMesh.geometry.parameters;
       const hw = p.width / 2;
       const hh = p.height / 2;
       const hd = p.depth / 2;
 
       // 空中から上面付近で掴んだ場合も側面へ飛ばさず上面に吸着する
-      if (playerGroup.position.y >= hh - 0.45 &&
-          Math.abs(playerGroup.position.x) <= hw + 0.25 &&
-          Math.abs(playerGroup.position.z) <= hd + 0.25) {
+      if (playerGroup.position.y >= hh - (0.45 / sc.y) &&
+          Math.abs(playerGroup.position.x) <= hw + (0.25 / sc.x) &&
+          Math.abs(playerGroup.position.z) <= hd + (0.25 / sc.z)) {
         isGrabbingTop = true;
         playerGroup.position.set(
           THREE.MathUtils.clamp(playerGroup.position.x, -hw, hw),
@@ -655,6 +687,7 @@
       isGrabbing = true;
       grabbedMesh = closestMesh;
       velocity.set(0, 0, 0);
+      resolveColossusCollisions(closestMesh, false);
       activeStage.onPlayerTouch(closestMesh, getStageContext());
     }
   }
@@ -815,6 +848,7 @@
     const isShaking = activeStage.isShaking();
 
     if (isGrabbing && grabbedMesh) {
+      const sc = getMeshScale(grabbedMesh);
       grabbedMesh.getWorldQuaternion(tmpParentQuat);
       tmpInvParentQuat.copy(tmpParentQuat).invert();
 
@@ -831,10 +865,11 @@
         const hh = p.height / 2;
         const hd = p.depth / 2;
 
-        playerGroup.position.x = THREE.MathUtils.clamp(playerGroup.position.x + tmpMoveWorld.x, -hw, hw);
-        playerGroup.position.z = THREE.MathUtils.clamp(playerGroup.position.z + tmpMoveWorld.z, -hd, hd);
+        playerGroup.position.x = THREE.MathUtils.clamp(playerGroup.position.x + tmpMoveWorld.x / sc.x, -hw, hw);
+        playerGroup.position.z = THREE.MathUtils.clamp(playerGroup.position.z + tmpMoveWorld.z / sc.z, -hd, hd);
         playerGroup.position.y = hh;
         playerGroup.quaternion.copy(tmpInvParentQuat);
+        resolveColossusCollisions(grabbedMesh, false);
       } else {
         const climbSpeed = (isShaking ? 2.8 : 7.5) * delta;
         tmpMoveWorld.set(0, 0, 0)
@@ -842,10 +877,13 @@
           .addScaledVector(tmpWorldUp, moveY * climbSpeed);
         tmpMoveWorld.applyQuaternion(tmpInvParentQuat);
 
-        playerGroup.position.add(tmpMoveWorld);
+        playerGroup.position.x += tmpMoveWorld.x / sc.x;
+        playerGroup.position.y += tmpMoveWorld.y / sc.y;
+        playerGroup.position.z += tmpMoveWorld.z / sc.z;
 
         const p = grabbedMesh.geometry.parameters;
-        if (!isShaking && moveY > 0.2 && (playerGroup.position.y + PLAYER_HALF_H) >= p.height / 2 - 0.15) {
+        const halfH = PLAYER_HALF_H / sc.y;
+        if (!isShaking && moveY > 0.2 && (playerGroup.position.y + halfH) >= p.height / 2 - (0.15 / sc.y)) {
           standOnMesh(grabbedMesh, playerGroup.position.x, playerGroup.position.z);
         } else {
           const pWorld = new THREE.Vector3();
@@ -869,9 +907,11 @@
           }
 
           snapPlayerToMeshSurface(grabbedMesh);
+          resolveColossusCollisions(grabbedMesh, false);
         }
       }
     } else if (standingMesh) {
+      const sc = getMeshScale(standingMesh);
       const walkOnSpeed = 9.0 * delta;
       tmpMoveWorld.set(0, 0, 0)
         .addScaledVector(tmpForward, moveY * walkOnSpeed)
@@ -881,17 +921,17 @@
       tmpInvParentQuat.copy(tmpParentQuat).invert();
       tmpMoveWorld.applyQuaternion(tmpInvParentQuat);
 
-      playerGroup.position.x += tmpMoveWorld.x;
-      playerGroup.position.z += tmpMoveWorld.z;
+      playerGroup.position.x += tmpMoveWorld.x / sc.x;
+      playerGroup.position.z += tmpMoveWorld.z / sc.z;
       playerGroup.quaternion.copy(tmpInvParentQuat);
 
       const p = standingMesh.geometry.parameters;
       playerGroup.position.y = p.height / 2;
 
-      resolveColossusCollisions(standingMesh);
+      resolveColossusCollisions(standingMesh, false);
 
-      if (Math.abs(playerGroup.position.x) > p.width / 2 + 0.35 ||
-          Math.abs(playerGroup.position.z) > p.depth / 2 + 0.35) {
+      if (Math.abs(playerGroup.position.x) > p.width / 2 + (0.35 / sc.x) ||
+          Math.abs(playerGroup.position.z) > p.depth / 2 + (0.35 / sc.z)) {
         detachToWorld();
         isGrounded = false;
         velocity.set(0, 0, 0);

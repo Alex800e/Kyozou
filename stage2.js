@@ -6,37 +6,38 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // 鳥がランダムに止まる複数の石柱（翼が隣の柱に絶対に干渉しない間隔で配置）
+  // 鳥がランダムに止まる複数の石柱（2倍サイズ翼幅128mでも隣の柱に干渉しない間隔）
   const perchPositions = [
-    new THREE.Vector3(0, 22, -48),
-    new THREE.Vector3(58, 20, -18),
-    new THREE.Vector3(-58, 24, -18),
-    new THREE.Vector3(46, 23, 46),
-    new THREE.Vector3(-46, 19, 46),
-    new THREE.Vector3(0, 25, 0)
+    new THREE.Vector3(0, 26, -88),
+    new THREE.Vector3(105, 24, -32),
+    new THREE.Vector3(-105, 28, -32),
+    new THREE.Vector3(82, 26, 82),
+    new THREE.Vector3(-82, 23, 82),
+    new THREE.Vector3(0, 28, 0)
   ];
   for (let i = 0; i < perchPositions.length; i++) {
     const pos = perchPositions[i];
-    makePart(8, pos.y, 8, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
+    makePart(10, pos.y, 10, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
       isPillar: true,
       perchIndex: i
     });
-    pillarObstacles.push({ x: pos.x, z: pos.z, radius: Math.hypot(4, 4), height: pos.y });
+    pillarObstacles.push({ x: pos.x, z: pos.z, radius: Math.hypot(5, 5), height: pos.y });
   }
 
   // 周囲の湖上の石柱
   for (let i = 0; i < 14; i++) {
     const angle = (i / 14) * Math.PI * 2;
-    const radius = 128 + (i % 3) * 28;
-    const h = 26 + (i % 4) * 10;
+    const radius = 210 + (i % 3) * 30;
+    const h = 28 + (i % 4) * 10;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(6.5, h, 6.5, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(3.25, 3.25), height: h });
+    makePart(8, h, 8, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(4, 4), height: h });
   }
 
-  // 鳥型巨像本体
+  // 鳥型巨像本体（2倍スケール：翼幅 約128m）
   const birdColossus = new THREE.Group();
+  birdColossus.scale.setScalar(2);
   group.add(birdColossus);
 
   const birdRollPivot = new THREE.Group();
@@ -97,7 +98,7 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
 
   return {
     id: 2,
-    name: '巨像の体力（鳥型・翼幅 約64m）',
+    name: '巨像の体力（鳥型・翼幅 約128m）',
     groundMat: mats.water,
     groundHint: '状態：地上（鳥が止まっている緑の柱をよじ登り、飛び乗ってください）',
     group,
@@ -113,13 +114,13 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
       perchIdleTimer = 0;
 
       // プレイヤーは最初の止まり木の手前に配置
-      playerGroup.position.set(startPerch.x, 0, startPerch.z + 12);
+      playerGroup.position.set(startPerch.x, 0, startPerch.z + 18);
       birdColossus.position.set(startPerch.x, startPerch.y + 0.2, startPerch.z);
       birdColossus.rotation.set(0, 0, 0);
       birdRollPivot.rotation.set(0, 0, 0);
       birdLeftWingPivot.rotation.set(0, 0, -0.35);
       birdRightWingPivot.rotation.set(0, 0, 0.35);
-      camera.position.set(startPerch.x, 6, startPerch.z + 26);
+      camera.position.set(startPerch.x, 12, startPerch.z + 44);
     },
 
     onPlayerTouch(mesh, ctx) {
@@ -185,13 +186,13 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
           ctx.setAlert('', '#1a5c38');
         }
       } else if (birdState === 'flying') {
-        const orbitRadius = 85;
-        const angularSpeed = 0.24;
+        const orbitRadius = 135;
+        const angularSpeed = 0.22;
         birdFlightAngle += delta * angularSpeed;
 
         const targetX = Math.sin(birdFlightAngle) * orbitRadius;
         const targetZ = Math.cos(birdFlightAngle) * orbitRadius;
-        const targetY = 52 + Math.sin(time * 0.8) * 6;
+        const targetY = 68 + Math.sin(time * 0.8) * 8;
 
         birdColossus.position.x = THREE.MathUtils.lerp(birdColossus.position.x, targetX, delta * 1.8);
         birdColossus.position.z = THREE.MathUtils.lerp(birdColossus.position.z, targetZ, delta * 1.8);
@@ -249,7 +250,7 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
       // 目的以外の柱を絶対にすり抜けないガード
       if (!ctx.bossDefeated && birdState !== 'perched') {
         const ignoreIdx = (birdState === 'returning') ? currentPerchIndex : -1;
-        helpers.resolveFlyingPillars(birdColossus.position, 22, pillarObstacles, ignoreIdx);
+        helpers.resolveFlyingPillars(birdColossus.position, 44, pillarObstacles, ignoreIdx);
       }
 
       // 360度横回転（バレルロール）

@@ -6,37 +6,38 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // フクロウがランダムに止まる高い古代樹の石柱（翼が隣の柱に絶対に干渉しない間隔）
+  // フクロウがランダムに止まる高い古代樹の石柱（2倍サイズ翼幅116mでも隣の柱に干渉しない間隔）
   const perchPositions = [
-    new THREE.Vector3(0, 26, -50),
-    new THREE.Vector3(60, 24, -18),
-    new THREE.Vector3(-60, 28, -18),
-    new THREE.Vector3(48, 25, 48),
-    new THREE.Vector3(-48, 22, 48),
-    new THREE.Vector3(0, 27, 4)
+    new THREE.Vector3(0, 30, -92),
+    new THREE.Vector3(106, 28, -32),
+    new THREE.Vector3(-106, 32, -32),
+    new THREE.Vector3(84, 29, 84),
+    new THREE.Vector3(-84, 26, 84),
+    new THREE.Vector3(0, 31, 4)
   ];
   for (let i = 0; i < perchPositions.length; i++) {
     const pos = perchPositions[i];
-    makePart(8, pos.y, 8, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
+    makePart(10, pos.y, 10, pos.x, pos.y / 2, pos.z, mats.fur, group, parts, {
       isPillar: true,
       perchIndex: i
     });
-    pillarObstacles.push({ x: pos.x, z: pos.z, radius: Math.hypot(4, 4), height: pos.y });
+    pillarObstacles.push({ x: pos.x, z: pos.z, radius: Math.hypot(5, 5), height: pos.y });
   }
 
   // 外周の遺跡柱（装飾）
   for (let i = 0; i < 14; i++) {
     const angle = (i / 14) * Math.PI * 2;
-    const radius = 130 + (i % 3) * 24;
-    const h = 28 + (i % 4) * 10;
+    const radius = 215 + (i % 3) * 28;
+    const h = 32 + (i % 4) * 10;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(7, h, 7, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(3.5, 3.5), height: h });
+    makePart(8, h, 8, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(4, 4), height: h });
   }
 
-  // フクロウ型巨像本体（翼幅 約58m・丸みのある胴体と大きな頭部・羽角）
+  // フクロウ型巨像本体（2倍スケール：翼幅 約116m）
   const owlColossus = new THREE.Group();
+  owlColossus.scale.setScalar(2);
   group.add(owlColossus);
 
   const owlRollPivot = new THREE.Group();
@@ -121,7 +122,7 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
 
   return {
     id: 6,
-    name: '巨像の体力（フクロウ型・翼幅 約58m）',
+    name: '巨像の体力（フクロウ型・翼幅 約116m）',
     groundMat: mats.ground,
     groundHint: '状態：地上（フクロウ型巨像が止まっている緑の柱をよじ登り、飛び乗ってください）',
     group,
@@ -138,14 +139,14 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
       groundWaitTimer = 0;
       perchIdleTimer = 0;
 
-      playerGroup.position.set(startPerch.x, 0, startPerch.z + 13);
+      playerGroup.position.set(startPerch.x, 0, startPerch.z + 20);
       owlColossus.position.set(startPerch.x, startPerch.y + 0.2, startPerch.z);
       owlColossus.rotation.set(0, 0, 0);
       owlRollPivot.rotation.set(0, 0, 0);
       owlHeadPivot.rotation.set(0, 0, 0);
       owlLeftWingPivot.rotation.set(0, 0, -0.55);
       owlRightWingPivot.rotation.set(0, 0, 0.55);
-      camera.position.set(startPerch.x, 7, startPerch.z + 28);
+      camera.position.set(startPerch.x, 14, startPerch.z + 48);
     },
 
     onPlayerTouch(mesh, ctx) {
@@ -212,12 +213,12 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
           ctx.setAlert('', '#1a5c38');
         }
       } else if (owlState === 'gliding') {
-        const orbitRadius = 86;
-        flightAngle -= delta * 0.22; // 鳥型とは逆回りの優雅な滑空
+        const orbitRadius = 140;
+        flightAngle -= delta * 0.20; // 鳥型とは逆回りの優雅な滑空
 
         const targetX = Math.sin(flightAngle) * orbitRadius;
         const targetZ = Math.cos(flightAngle) * orbitRadius;
-        const targetY = 56 + Math.sin(time * 0.7) * 7;
+        const targetY = 74 + Math.sin(time * 0.7) * 9;
 
         owlColossus.position.x = THREE.MathUtils.lerp(owlColossus.position.x, targetX, delta * 1.7);
         owlColossus.position.z = THREE.MathUtils.lerp(owlColossus.position.z, targetZ, delta * 1.7);
@@ -285,7 +286,7 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
       // 目的以外の柱を絶対にすり抜けないガード
       if (!ctx.bossDefeated && owlState !== 'perched') {
         const ignoreIdx = (owlState === 'returning') ? currentPerchIndex : -1;
-        helpers.resolveFlyingPillars(owlColossus.position, 22, pillarObstacles, ignoreIdx);
+        helpers.resolveFlyingPillars(owlColossus.position, 44, pillarObstacles, ignoreIdx);
       }
 
       // 360度横回転（ロール）または宙返り（ループ）をランダム実行

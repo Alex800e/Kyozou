@@ -6,37 +6,37 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // 砂漠の登れる岩柱（蛇のうねり帯の内側・外側に配置＋ハード押し戻しで絶対にすり抜けない）
+  // 砂漠の登れる岩柱（2倍サイズの蛇型巨像のうねり帯の内側・外側に配置）
   const desertPillars = [
-    { x: 0, z: -24, h: 15 },
-    { x: 24, z: 0, h: 14 },
-    { x: -24, z: 0, h: 14 },
-    { x: 0, z: 24, h: 13 },
-    { x: 64, z: -64, h: 16 },
-    { x: -64, z: -64, h: 15 },
-    { x: 64, z: 64, h: 16 },
-    { x: -64, z: 64, h: 15 }
+    { x: 0, z: -38, h: 22 },
+    { x: 38, z: 0, h: 20 },
+    { x: -38, z: 0, h: 20 },
+    { x: 0, z: 38, h: 19 },
+    { x: 108, z: -108, h: 24 },
+    { x: -108, z: -108, h: 22 },
+    { x: 108, z: 108, h: 24 },
+    { x: -108, z: 108, h: 22 }
   ];
   for (const p of desertPillars) {
-    makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    makePart(6.7, 1.5, 6.7, p.x, p.h - 0.75, p.z, mats.fur, group, null);
-    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
+    makePart(7.5, p.h, 7.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
+    makePart(7.6, 1.8, 7.6, p.x, p.h - 0.9, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.75, 3.75), height: p.h });
   }
 
   // 外周の砂漠の岩山（装飾）
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2;
-    const radius = 122 + (i % 3) * 18;
-    const h = 22 + (i % 4) * 10;
+    const radius = 195 + (i % 3) * 22;
+    const h = 28 + (i % 4) * 12;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(14, h, 10, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(7, 5), height: h });
+    makePart(16, h, 12, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(8, 6), height: h });
   }
 
-  // 蛇型巨像（多関節セグメント構造・全長約95m）
+  // 蛇型巨像（2倍スケール・全長約190m）
   const NUM_SEGMENTS = 15;
-  const SEG_SPACING = 6.2;
+  const SEG_SPACING = 12.4;
   const segments = [];
   let weakTail = null;
   let weakMid = null;
@@ -44,12 +44,13 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
 
   for (let i = 0; i < NUM_SEGMENTS; i++) {
     const segGroup = new THREE.Group();
+    segGroup.scale.setScalar(2);
     group.add(segGroup);
 
     const t = i / (NUM_SEGMENTS - 1); // 0(頭) -> 1(尾)
     const width = THREE.MathUtils.lerp(7.2, 2.4, t);
     const height = THREE.MathUtils.lerp(5.2, 2.0, t);
-    const depth = SEG_SPACING + 1.4;
+    const depth = (SEG_SPACING / 2) + 1.4;
 
     if (i === 0) {
       // 頭部
@@ -80,7 +81,7 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
       }
     }
 
-    segments.push({ group: segGroup, height, radius: Math.max(width, depth) * 0.55 });
+    segments.push({ group: segGroup, height: height * 2, radius: Math.max(width, depth) * 1.1 });
   }
 
   const weakPoints = [
@@ -94,19 +95,18 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
   const tmpPos = new THREE.Vector3();
   const tmpAhead = new THREE.Vector3();
 
-  // 蛇のうねり軌道（地面付近を這う区間と高くうねる区間が交互に現れる）
+  // 蛇のうねり軌道（2倍サイズに合わせて広大にうねる）
   function getSnakePoint(s, out) {
-    const theta = s * 0.015;
-    const baseRadius = 56 + Math.sin(theta * 3.0) * 14;
-    const slither = Math.sin(s * 0.13) * 6.5;
+    const theta = s * 0.0095;
+    const baseRadius = 96 + Math.sin(theta * 3.0) * 20;
+    const slither = Math.sin(s * 0.08) * 10.0;
     const r = baseRadius + slither;
 
     const x = Math.cos(theta) * r;
     const z = Math.sin(theta) * r;
 
-    // 地面付近(2.6m)〜アーチ頂点(14.5m)を滑らかに波打つ
-    const archWave = (Math.sin(s * 0.075) + 1) * 0.5;
-    const y = 2.6 + Math.pow(archWave, 1.6) * 12.0;
+    const archWave = (Math.sin(s * 0.045) + 1) * 0.5;
+    const y = 4.5 + Math.pow(archWave, 1.6) * 18.0;
 
     out.set(x, y, z);
     return out;
@@ -134,7 +134,7 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
 
   return {
     id: 4,
-    name: '巨像の体力（蛇型・全長 約95m）',
+    name: '巨像の体力（蛇型・全長 約190m）',
     groundMat: mats.sand,
     groundHint: '状態：地上（うねる蛇型巨像の低い部分にしがみつくか、岩柱から背中に飛び乗れ！）',
     group,
@@ -142,13 +142,13 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
     weakPoints,
 
     reset(playerGroup, camera) {
-      headDist = 314;
+      headDist = 495;
       shakeOffTimer = 0;
       updateSegmentsPose(0, false);
       for (const seg of segments) seg.group.updateMatrixWorld(true);
 
-      playerGroup.position.set(0, 0, 10);
-      camera.position.set(0, 9, 32);
+      playerGroup.position.set(0, 0, 12);
+      camera.position.set(0, 14, 46);
     },
 
     onPlayerTouch(mesh, ctx) {

@@ -6,36 +6,37 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // 沼地の登れる石柱（登ってワニ型巨像の背中に飛び乗れる）
+  // 沼地の登れる石柱（2倍サイズのワニ型巨像に合わせて広く配置）
   const swampPillars = [
-    { x: -36, z: -26, h: 12 },
-    { x: 36, z: -26, h: 13 },
-    { x: -42, z: 26, h: 11 },
-    { x: 42, z: 26, h: 12 },
-    { x: 0, z: -60, h: 14 },
-    { x: 0, z: 54, h: 12 },
-    { x: -66, z: 0, h: 14 },
-    { x: 66, z: 0, h: 13 }
+    { x: -64, z: -46, h: 18 },
+    { x: 64, z: -46, h: 20 },
+    { x: -74, z: 46, h: 17 },
+    { x: 74, z: 46, h: 19 },
+    { x: 0, z: -102, h: 20 },
+    { x: 0, z: 96, h: 18 },
+    { x: -112, z: 0, h: 20 },
+    { x: 112, z: 0, h: 19 }
   ];
   for (const p of swampPillars) {
-    makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    makePart(6.7, 1.5, 6.7, p.x, p.h - 0.75, p.z, mats.fur, group, null);
-    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
+    makePart(7.5, p.h, 7.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
+    makePart(7.6, 1.8, 7.6, p.x, p.h - 0.9, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.75, 3.75), height: p.h });
   }
 
   // 外周の岩壁（装飾）
   for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2;
-    const radius = 112 + (i % 3) * 16;
-    const h = 16 + (i % 4) * 7;
+    const radius = 175 + (i % 3) * 20;
+    const h = 24 + (i % 4) * 9;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(12, h, 9, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(6, 4.5), height: h });
+    makePart(14, h, 10, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(7, 5), height: h });
   }
 
-  // ワニ型巨像本体（全長 約38m・低く重厚な装甲ボディ）
+  // ワニ型巨像本体（2倍スケール：全長 約76m）
   const crocColossus = new THREE.Group();
+  crocColossus.scale.setScalar(2);
   group.add(crocColossus);
 
   const bodyPivot = new THREE.Group();
@@ -110,7 +111,7 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
   const backLeftLeg = createCrocLeg(5.2, -5.6);
   const backRightLeg = createCrocLeg(-5.2, -5.6);
 
-  const CROC_RADIUS = 14.5;
+  const CROC_RADIUS = 29.0;
   let aiState = 'prowl'; // 'prowl' | 'lunge' | 'bask'
   let stateTimer = 0;
   let shakeOffTimer = 0;
@@ -118,7 +119,7 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
 
   return {
     id: 5,
-    name: '巨像の体力（ワニ型・全長 約38m）',
+    name: '巨像の体力（ワニ型・全長 約76m）',
     groundMat: mats.swamp,
     groundHint: '状態：沼地（尾や背中によじ登るか、石柱から背中に飛び乗ってください）',
     group,
@@ -130,8 +131,8 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
       stateTimer = 0;
       shakeOffTimer = 0;
       targetYaw = 0;
-      playerGroup.position.set(0, 0, 22);
-      crocColossus.position.set(0, 0, -28);
+      playerGroup.position.set(0, 0, 38);
+      crocColossus.position.set(0, 0, -52);
       crocColossus.rotation.set(0, 0, 0);
       bodyPivot.position.set(0, 3.4, 0);
       bodyPivot.rotation.set(0, 0, 0);
@@ -139,7 +140,7 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
       lowerJawPivot.rotation.set(0, 0, 0);
       tailPivot1.rotation.set(0, 0, 0);
       tailPivot2.rotation.set(0, 0, 0);
-      camera.position.set(0, 7, 38);
+      camera.position.set(0, 12, 64);
     },
 
     onPlayerTouch(mesh, ctx) {
@@ -221,20 +222,20 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
           const moveSpeed = isLunge ? 14.5 : 8.2;
           const distFromCenter = Math.hypot(crocColossus.position.x, crocColossus.position.z);
 
-          if (distFromCenter > 78) {
+          if (distFromCenter > 130) {
             targetYaw = Math.atan2(-crocColossus.position.x, -crocColossus.position.z);
           } else if (isLunge) {
-            if (distToPlayer > 12) targetYaw = Math.atan2(toX, toZ);
+            if (distToPlayer > 22) targetYaw = Math.atan2(toX, toZ);
           } else {
             targetYaw = Math.atan2(toX, toZ) + Math.PI * 0.4;
           }
 
-          targetYaw = helpers.avoidPillarsYaw(crocColossus.position, targetYaw, CROC_RADIUS, pillarObstacles, 18);
+          targetYaw = helpers.avoidPillarsYaw(crocColossus.position, targetYaw, CROC_RADIUS, pillarObstacles, 26);
           crocColossus.rotation.y = helpers.lerpAngle(crocColossus.rotation.y, targetYaw, delta * (isLunge ? 2.4 : 1.6));
           crocColossus.translateZ(delta * moveSpeed);
 
           // 柱を絶対にすり抜けないハード押し戻し
-          helpers.resolveCirclePillars(crocColossus.position, CROC_RADIUS, pillarObstacles, 0, 1.5);
+          helpers.resolveCirclePillars(crocColossus.position, CROC_RADIUS, pillarObstacles, 0, 2.0);
 
           const crawl = Math.sin(time * (isLunge ? 8.5 : 4.8));
           bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 3.4, delta * 4);

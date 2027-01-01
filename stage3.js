@@ -6,36 +6,37 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
 
   const pillarObstacles = [];
 
-  // 周囲の登れる遺跡の柱（登って犬型巨像の背中に飛び乗れる）
+  // 周囲の登れる遺跡の柱（2倍サイズの犬型巨像が余裕をもって通れる間隔）
   const ruinPillars = [
-    { x: -30, z: -20, h: 12 },
-    { x: 30, z: -20, h: 13 },
-    { x: -38, z: 24, h: 11 },
-    { x: 38, z: 24, h: 14 },
-    { x: 0, z: -52, h: 13 },
-    { x: 0, z: 48, h: 12 },
-    { x: -56, z: -4, h: 15 },
-    { x: 56, z: -4, h: 14 }
+    { x: -58, z: -38, h: 20 },
+    { x: 58, z: -38, h: 22 },
+    { x: -68, z: 42, h: 19 },
+    { x: 68, z: 42, h: 22 },
+    { x: 0, z: -92, h: 22 },
+    { x: 0, z: 88, h: 20 },
+    { x: -98, z: -4, h: 24 },
+    { x: 98, z: -4, h: 23 }
   ];
   for (const p of ruinPillars) {
-    makePart(6.5, p.h, 6.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
-    makePart(6.7, 1.5, 6.7, p.x, p.h - 0.75, p.z, mats.fur, group, null);
-    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.25, 3.25), height: p.h });
+    makePart(7.5, p.h, 7.5, p.x, p.h / 2, p.z, mats.stone, group, parts, { isPillar: true });
+    makePart(7.6, 1.8, 7.6, p.x, p.h - 0.9, p.z, mats.fur, group, null);
+    pillarObstacles.push({ x: p.x, z: p.z, radius: Math.hypot(3.75, 3.75), height: p.h });
   }
 
   // 外周の岩壁（装飾）
   for (let i = 0; i < 18; i++) {
     const angle = (i / 18) * Math.PI * 2;
-    const radius = 98 + (i % 3) * 14;
-    const h = 18 + (i % 4) * 8;
+    const radius = 165 + (i % 3) * 18;
+    const h = 24 + (i % 4) * 10;
     const px = Math.cos(angle) * radius;
     const pz = Math.sin(angle) * radius;
-    makePart(10, h, 8, px, h / 2, pz, mats.stone, group, null);
-    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(5, 4), height: h });
+    makePart(12, h, 10, px, h / 2, pz, mats.stone, group, null);
+    pillarObstacles.push({ x: px, z: pz, radius: Math.hypot(6, 5), height: h });
   }
 
-  // 犬型巨像本体
+  // 犬型巨像本体（2倍スケール：全長 約48m）
   const dogColossus = new THREE.Group();
+  dogColossus.scale.setScalar(2);
   group.add(dogColossus);
 
   const bodyPivot = new THREE.Group();
@@ -96,7 +97,7 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
   const backLeftLeg = createLeg(3.3, 0, -6.4, mats.fur);
   const backRightLeg = createLeg(-3.3, 0, -6.4, mats.fur);
 
-  const DOG_RADIUS = 11.5;
+  const DOG_RADIUS = 23.0;
   let aiState = 'patrol'; // 'patrol' | 'charge' | 'rest'
   let stateTimer = 0;
   let shakeOffTimer = 0;
@@ -104,7 +105,7 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
 
   return {
     id: 3,
-    name: '巨像の体力（犬型・全長 約24m）',
+    name: '巨像の体力（犬型・全長 約48m）',
     groundMat: mats.canyonGround,
     groundHint: '状態：地上（遺跡の柱から飛び乗るか、犬型巨像の足・尻尾にしがみつけ！）',
     group,
@@ -116,14 +117,14 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
       stateTimer = 0;
       shakeOffTimer = 0;
       targetYaw = 0;
-      playerGroup.position.set(0, 0, 18);
-      dogColossus.position.set(0, 0, -28);
+      playerGroup.position.set(0, 0, 32);
+      dogColossus.position.set(0, 0, -48);
       dogColossus.rotation.set(0, 0, 0);
       bodyPivot.position.set(0, 8.2, 0);
       bodyPivot.rotation.set(0, 0, 0);
       headPivot.rotation.set(0, 0, 0);
       tailPivot.rotation.set(0.25, 0, 0);
-      camera.position.set(0, 6, 34);
+      camera.position.set(0, 12, 58);
     },
 
     onPlayerTouch(mesh, ctx) {
@@ -223,10 +224,10 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
 
           // アリーナ外周に近づいたら中央へ戻る
           const distFromCenter = Math.hypot(dogColossus.position.x, dogColossus.position.z);
-          if (distFromCenter > 68) {
+          if (distFromCenter > 120) {
             targetYaw = Math.atan2(-dogColossus.position.x, -dogColossus.position.z);
           } else if (isCharging) {
-            if (distToPlayer > 10) {
+            if (distToPlayer > 18) {
               targetYaw = Math.atan2(toPlayerX, toPlayerZ);
             }
           } else {
@@ -235,12 +236,12 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
             targetYaw = orbitYaw;
           }
 
-          targetYaw = helpers.avoidPillarsYaw(dogColossus.position, targetYaw, DOG_RADIUS, pillarObstacles, 16);
+          targetYaw = helpers.avoidPillarsYaw(dogColossus.position, targetYaw, DOG_RADIUS, pillarObstacles, 24);
           dogColossus.rotation.y = helpers.lerpAngle(dogColossus.rotation.y, targetYaw, delta * (isCharging ? 2.8 : 2.2));
           dogColossus.translateZ(delta * moveSpeed);
 
           // 柱を絶対にすり抜けないハード押し戻し
-          helpers.resolveCirclePillars(dogColossus.position, DOG_RADIUS, pillarObstacles, 0, 1.5);
+          helpers.resolveCirclePillars(dogColossus.position, DOG_RADIUS, pillarObstacles, 0, 2.0);
 
           // ギャロップ歩行アニメーション
           const phase = time * gallopFreq;
