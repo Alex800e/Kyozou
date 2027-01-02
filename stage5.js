@@ -125,6 +125,7 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: upperJawPivot, type: 'lunge', range: 110, label: 'ワニ型巨像の泥水ブレス' },
 
     reset(playerGroup, camera) {
       aiState = 'prowl';

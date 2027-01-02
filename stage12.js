@@ -138,6 +138,7 @@ window.createStage12 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: segments[0].group, type: 'beam', range: 120, label: 'ミミズ型巨像の砂嵐弾' },
 
     reset(playerGroup, camera) {
       headDist = 470;

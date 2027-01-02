@@ -146,6 +146,7 @@ window.createStage16 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: neckPivot, type: 'beam', range: 145, label: 'ニーズヘッグの深淵ブレス弾' },
 
     reset(playerGroup, camera) {
       dragonState = 'perched';

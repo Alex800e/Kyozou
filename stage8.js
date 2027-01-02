@@ -161,6 +161,7 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: sharkRollPivot, type: 'beam', range: 120, label: 'サメ型巨像の水流弾' },
 
     reset(playerGroup, camera) {
       swimMode = 'freeRoam';

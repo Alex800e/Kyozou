@@ -118,6 +118,7 @@ window.createStage14 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: headCenter.pivot, type: 'beam', range: 115, label: 'ケルベロスの獄炎弾' },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

@@ -143,6 +143,7 @@ window.createStage11 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: headPivot, type: 'stomp', range: 120, label: '象型巨像の咆哮衝撃弾' },
 
     reset(playerGroup, camera) {
       aiState = 'walk';

@@ -149,6 +149,7 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: weakHead, type: 'lunge', range: 110, label: '蛙型巨像の粘液弾' },
 
     reset(playerGroup, camera) {
       frogState = 'idle';

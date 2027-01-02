@@ -140,6 +140,7 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: segments[0].group, type: 'beam', range: 120, label: '蛇型巨像の毒光弾' },
 
     reset(playerGroup, camera) {
       headDist = 495;

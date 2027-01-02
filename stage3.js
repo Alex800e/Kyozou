@@ -111,6 +111,7 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: headPivot, type: 'lunge', range: 105, label: '犬型巨像の咆哮弾' },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

@@ -239,9 +239,9 @@
   // 6. カメラと状態管理
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI / 2 - 0.02;
+  controls.maxPolarAngle = Math.PI * 0.86;
   controls.minDistance = 4;
-  controls.maxDistance = 120;
+  controls.maxDistance = 140;
 
   const keys = {};
   const velocity = new THREE.Vector3(0, 0, 0);
@@ -258,6 +258,7 @@
   let colossusDesiredRadius = COLOSSUS_ZOOM_RADIUS;
   let autoZoomTargetRadius = null;
   let savedGroundCamRadius = 22;
+  let manualLookUp = 0; // 右スティック下で見上げるときの仰角保持
   const prevWorldPlayerPos = new THREE.Vector3();
   const playerDelta = new THREE.Vector3();
   const tmpTargetOffset = new THREE.Vector3(0, 1.2, 0);
@@ -280,6 +281,171 @@
   let activeWeakIndex = 0;
   let bossDefeated = false;
   let weakFlashTimer = 0;
+
+  // 全巨像共通：視線検知＆攻撃エフェクト（チャージ球・飛翔弾・着弾警告リング・衝撃波）
+  const sightChargeMat = new THREE.MeshBasicMaterial({ color: 0xff4422, transparent: true, opacity: 0.85 });
+  const sightChargeMesh = new THREE.Mesh(new THREE.SphereGeometry(2.4, 14, 14), sightChargeMat);
+  sightChargeMesh.visible = false;
+  scene.add(sightChargeMesh);
+
+  const sightProjMat = new THREE.MeshBasicMaterial({ color: 0xff6622 });
+  const sightProjMesh = new THREE.Mesh(new THREE.SphereGeometry(2.8, 14, 14), sightProjMat);
+  sightProjMesh.visible = false;
+  scene.add(sightProjMesh);
+
+  const sightWarnMat = new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  const sightWarnRing = new THREE.Mesh(new THREE.RingGeometry(4.5, 6.8, 28), sightWarnMat);
+  sightWarnRing.rotation.x = -Math.PI / 2;
+  sightWarnRing.visible = false;
+  scene.add(sightWarnRing);
+
+  const sightWaveMat = new THREE.MeshBasicMaterial({ color: 0xff8833, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+  const sightWaveRing = new THREE.Mesh(new THREE.RingGeometry(2.0, 4.5, 32), sightWaveMat);
+  sightWaveRing.rotation.x = -Math.PI / 2;
+  sightWaveRing.visible = false;
+  scene.add(sightWaveRing);
+
+  let sightAttackState = 'idle'; // 'idle' | 'charging' | 'firing' | 'impact'
+  let sightAttackTimer = 0;
+  let sightAttackCooldown = 3.0;
+  const sightOriginPos = new THREE.Vector3();
+  const sightForward = new THREE.Vector3();
+  const sightTargetPos = new THREE.Vector3();
+  const sightProjPos = new THREE.Vector3();
+  const sightToPlayer = new THREE.Vector3();
+
+  function resetSightAttack() {
+    sightAttackState = 'idle';
+    sightAttackTimer = 0;
+    sightAttackCooldown = 2.8;
+    sightChargeMesh.visible = false;
+    sightProjMesh.visible = false;
+    sightWarnRing.visible = false;
+    sightWaveRing.visible = false;
+  }
+
+  function updateColossusSightAttack(delta, time, isOnColossus) {
+    if (bossDefeated || isTrapped || !activeStage.sight || !activeStage.sight.node) {
+      resetSightAttack();
+      return;
+    }
+
+    const sightCfg = activeStage.sight;
+    const node = sightCfg.node;
+    node.updateWorldMatrix(true, false);
+    node.getWorldPosition(sightOriginPos);
+    node.getWorldDirection(sightForward);
+    sightForward.y = 0;
+    if (sightForward.lengthSq() < 0.0001) sightForward.set(0, 0, 1);
+    sightForward.normalize();
+
+    playerGroup.getWorldPosition(stagePlayerPos);
+
+    if (sightAttackCooldown > 0) {
+      sightAttackCooldown = Math.max(0, sightAttackCooldown - delta);
+    }
+
+    if (sightAttackState === 'idle') {
+      if (!isOnColossus && sightAttackCooldown <= 0) {
+        sightToPlayer.subVectors(stagePlayerPos, sightOriginPos);
+        const horizDist = Math.hypot(sightToPlayer.x, sightToPlayer.z);
+        const maxRange = sightCfg.range || 105;
+
+        if (horizDist > 7 && horizDist < maxRange) {
+          const dirX = sightToPlayer.x / horizDist;
+          const dirZ = sightToPlayer.z / horizDist;
+          const dot = dirX * sightForward.x + dirZ * sightForward.z;
+          // 巨像の視線（前方約±42度の視界）に入ったら攻撃開始！
+          if (dot > 0.74) {
+            sightAttackState = 'charging';
+            sightAttackTimer = 0;
+            sightTargetPos.copy(stagePlayerPos);
+            sightTargetPos.y = Math.max(0.15, stagePlayerPos.y);
+            sightChargeMesh.visible = true;
+            sightWarnRing.visible = true;
+            sightWarnRing.position.set(sightTargetPos.x, sightTargetPos.y + 0.15, sightTargetPos.z);
+
+            const label = sightCfg.label || '視線攻撃';
+            setAlert(`👁 巨像の視線に入った！${label}が来るぞ！横に避けろ！`, '#c0392b');
+          }
+        }
+      }
+    } else if (sightAttackState === 'charging') {
+      sightAttackTimer += delta;
+      // チャージ中は巨像の頭部前方に光球を溜め、地面の警告リングを点滅させる
+      sightChargeMesh.position.copy(sightOriginPos).addScaledVector(sightForward, 4.0);
+      const pulse = 0.7 + (sightAttackTimer / 1.0) * 1.4 + Math.sin(time * 24) * 0.2;
+      sightChargeMesh.scale.setScalar(pulse);
+      sightWarnMat.opacity = 0.35 + Math.abs(Math.sin(time * 16)) * 0.45;
+      // 最初の0.5秒はプレイヤー位置を少し追尾し、その後ロックして避ける余裕を作る
+      if (sightAttackTimer < 0.5) {
+        sightTargetPos.lerp(stagePlayerPos, delta * 4.5);
+        sightWarnRing.position.set(sightTargetPos.x, Math.max(0.18, sightTargetPos.y + 0.15), sightTargetPos.z);
+      }
+
+      if (isOnColossus) {
+        // 攻撃前に巨像へ飛び乗れたら攻撃キャンセル
+        resetSightAttack();
+        return;
+      }
+
+      if (sightAttackTimer >= 1.05) {
+        sightAttackState = 'firing';
+        sightAttackTimer = 0;
+        sightChargeMesh.visible = false;
+        sightProjMesh.visible = true;
+        sightProjPos.copy(sightOriginPos).addScaledVector(sightForward, 4.5);
+        sightProjMesh.position.copy(sightProjPos);
+      }
+    } else if (sightAttackState === 'firing') {
+      sightAttackTimer += delta;
+      const toTarget = new THREE.Vector3().subVectors(sightTargetPos, sightProjPos);
+      const remain = toTarget.length();
+      const projSpeed = (sightCfg.type === 'beam') ? 82 : 68;
+      const step = projSpeed * delta;
+
+      if (remain <= step + 2.5 || sightAttackTimer > 2.2) {
+        // 着弾＆衝撃波発生！
+        sightProjMesh.visible = false;
+        sightWarnRing.visible = false;
+        sightWaveRing.visible = true;
+        sightWaveRing.position.set(sightTargetPos.x, Math.max(0.2, sightTargetPos.y + 0.2), sightTargetPos.z);
+        sightWaveRing.scale.set(1, 1, 1);
+        sightAttackState = 'impact';
+        sightAttackTimer = 0;
+
+        // 命中判定（警告リング内に残っていたら吹き飛ばされる）
+        const hitDist = Math.hypot(stagePlayerPos.x - sightTargetPos.x, stagePlayerPos.z - sightTargetPos.z);
+        const hitVert = Math.abs(stagePlayerPos.y - sightTargetPos.y);
+        if (!isOnColossus && hitDist < 8.5 && hitVert < 7.5) {
+          const awayDir = new THREE.Vector3(
+            stagePlayerPos.x - sightOriginPos.x,
+            0.75,
+            stagePlayerPos.z - sightOriginPos.z
+          ).normalize();
+          flingPlayer(awayDir, 24, '状態：【巨像の視線攻撃を受けた！】正面を避けて回り込め！');
+          setAlert('💥 巨像の攻撃が直撃した！視線の正面から外れて回り込め！', '#c0392b');
+        }
+      } else {
+        toTarget.divideScalar(remain);
+        sightProjPos.addScaledVector(toTarget, step);
+        sightProjMesh.position.copy(sightProjPos);
+      }
+    } else if (sightAttackState === 'impact') {
+      sightAttackTimer += delta;
+      const prog = sightAttackTimer / 0.55;
+      const s = 1 + prog * 4.5;
+      sightWaveRing.scale.set(s, s, 1);
+      sightWaveMat.opacity = Math.max(0, 0.75 * (1 - prog));
+
+      if (sightAttackTimer >= 0.55) {
+        sightWaveRing.visible = false;
+        sightAttackState = 'idle';
+        sightAttackTimer = 0;
+        sightAttackCooldown = 4.2;
+      }
+    }
+  }
 
   let prevJumpPressed = false;
   let prevGrabPressed = false;
@@ -409,11 +575,13 @@
 
   function resetGame() {
     detachToWorld();
+    resetSightAttack();
     velocity.set(0, 0, 0);
     isGrounded = true;
     wasOnColossus = false;
     colossusDesiredRadius = COLOSSUS_ZOOM_RADIUS;
     autoZoomTargetRadius = null;
+    manualLookUp = 0;
     hasPrevPlayerPos = false;
     bossHp = bossMaxHp;
     activeWeakIndex = 0;
@@ -891,6 +1059,11 @@
     // --- 現在のステージ（巨像）の更新 ---
     activeStage.update(delta, time, getStageContext());
 
+    // --- 全巨像共通：視線検知＆攻撃の更新 ---
+    const currentAttached = isGrabbing ? grabbedMesh : standingMesh;
+    const currentlyOnColossus = Boolean(currentAttached && !currentAttached.userData.isPillar);
+    updateColossusSightAttack(delta, time, currentlyOnColossus);
+
     // カメラ基準の移動方向ベクトル
     camera.getWorldDirection(tmpForward);
     tmpForward.y = 0;
@@ -1021,7 +1194,7 @@
       resolveColossusCollisions(null);
     }
 
-    // カメラターゲット追従（プレイヤー移動量をカメラにも加算し、高速飛行中や高所登攀中でも視点を360度自由に回せる）
+    // カメラターゲット追従（右スティック下で見上げ可能＋高速飛行中や高所登攀中でも視点を360度自由に回せる）
     playerGroup.getWorldPosition(worldPlayerPos);
     if (hasPrevPlayerPos) {
       playerDelta.subVectors(worldPlayerPos, prevWorldPlayerPos);
@@ -1029,12 +1202,12 @@
     }
     prevWorldPlayerPos.copy(worldPlayerPos);
     hasPrevPlayerPos = true;
-    controls.target.copy(worldPlayerPos).add(tmpTargetOffset);
 
     const attachedMesh = isGrabbing ? grabbedMesh : standingMesh;
     const isOnColossus = Boolean(attachedMesh && !attachedMesh.userData.isPillar);
     const isBackToOverview = (!isOnColossus && ((isGrounded && !standingMesh && !isGrabbing) || (attachedMesh && attachedMesh.userData.isPillar)));
 
+    controls.target.copy(worldPlayerPos).add(tmpTargetOffset);
     camOffset.copy(camera.position).sub(controls.target);
     camSpherical.setFromVector3(camOffset);
 
@@ -1054,7 +1227,6 @@
 
     let cameraAdjusted = false;
     if (isOnColossus && camZoom === 0) {
-      // 巨像に乗っている間は、頭や首など高所へ移動しても常に主人公にズームされた距離を維持する
       if (Math.abs(camSpherical.radius - colossusDesiredRadius) > 0.12) {
         camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, colossusDesiredRadius, Math.min(1, delta * 5.0));
         cameraAdjusted = true;
@@ -1071,11 +1243,22 @@
     if (camRotX !== 0 || camRotY !== 0 || camZoom !== 0) {
       const camRotateSpeed = 2.6 * delta;
       camSpherical.theta -= camRotX * camRotateSpeed;
-      camSpherical.phi = THREE.MathUtils.clamp(
-        camSpherical.phi + camRotY * camRotateSpeed,
-        0.1,
-        Math.PI / 2 - 0.05
-      );
+
+      // 右スティック下(camRotY > 0)で巨像の顔を見上げる / 上(camRotY < 0)で戻す
+      if (camRotY > 0) {
+        if (camSpherical.phi >= Math.PI / 2 - 0.05 && !activeStage.hideDefaultGround && camera.position.y <= 0.9) {
+          manualLookUp = THREE.MathUtils.clamp(manualLookUp + camRotY * 1.5 * delta, 0, 1.15);
+        } else {
+          camSpherical.phi = THREE.MathUtils.clamp(camSpherical.phi + camRotY * camRotateSpeed, 0.1, Math.PI * 0.86);
+        }
+      } else if (camRotY < 0) {
+        if (manualLookUp > 0) {
+          manualLookUp = Math.max(0, manualLookUp + camRotY * 1.8 * delta);
+        } else {
+          camSpherical.phi = THREE.MathUtils.clamp(camSpherical.phi + camRotY * camRotateSpeed, 0.1, Math.PI * 0.86);
+        }
+      }
+
       camSpherical.radius = THREE.MathUtils.clamp(
         camSpherical.radius + camZoom * 26 * delta,
         controls.minDistance,
@@ -1090,6 +1273,14 @@
     if (cameraAdjusted) {
       camOffset.setFromSpherical(camSpherical);
       camera.position.copy(controls.target).add(camOffset);
+    }
+
+    // 地上付近で見上げたとき、カメラが地面に潜らず巨像の顔を綺麗に真上近くまで見上げられるように維持
+    if (!activeStage.hideDefaultGround && camera.position.y < 0.65) {
+      camera.position.y = 0.65;
+    }
+    if (manualLookUp > 0) {
+      controls.target.y += Math.tan(manualLookUp) * Math.min(camSpherical.radius, 28) * 0.7;
     }
 
     controls.update();

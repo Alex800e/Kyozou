@@ -125,6 +125,7 @@ window.createStage15 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: headPivot, type: 'beam', range: 120, label: '九尾の狐の妖狐火弾' },
 
     reset(playerGroup, camera) {
       aiState = 'glide';

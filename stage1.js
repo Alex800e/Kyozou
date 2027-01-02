@@ -89,6 +89,7 @@ window.createStage1 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: weakHead, type: 'stomp', range: 85, label: '巨像の衝撃波攻撃' },
 
     reset(playerGroup, camera) {
       shakeOffTimer = 0;

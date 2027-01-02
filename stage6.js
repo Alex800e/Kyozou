@@ -128,6 +128,7 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: owlHeadPivot, type: 'beam', range: 130, label: 'フクロウ型巨像の衝撃光弾' },
 
     reset(playerGroup, camera) {
       owlState = 'perched';

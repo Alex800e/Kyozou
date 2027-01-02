@@ -109,6 +109,7 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
+    sight: { node: birdRollPivot, type: 'beam', range: 130, label: '鳥型巨像の烈風弾' },
 
     reset(playerGroup, camera) {
       birdState = 'perched';
