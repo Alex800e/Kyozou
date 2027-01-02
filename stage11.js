@@ -143,7 +143,7 @@ window.createStage11 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headPivot, type: 'stomp', range: 120, label: '象型巨像の咆哮衝撃弾' },
+    sight: { node: headPivot, pattern: 'roarQuakeStomp', range: 130, warnText: '🐘 象型巨像が鼻を高く上げて咆哮する！衝撃波と落石が来るぞ！' },
 
     reset(playerGroup, camera) {
       aiState = 'walk';

@@ -138,7 +138,7 @@ window.createStage12 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: segments[0].group, type: 'beam', range: 120, label: 'ミミズ型巨像の砂嵐弾' },
+    sight: { node: segments[0].group, pattern: 'burrowAmbush', range: 125, warnText: '🏜 ミミズ型巨像が砂に潜った…！足元から突然飛び出してくるぞ！' },
 
     reset(playerGroup, camera) {
       headDist = 470;

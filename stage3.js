@@ -111,7 +111,7 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headPivot, type: 'lunge', range: 105, label: '犬型巨像の咆哮弾' },
+    sight: { node: headPivot, pattern: 'howlDash', range: 110, warnText: '🐺 ワォォーン！犬型巨像が遠吠えを上げた！高速突進が来るぞ！' },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

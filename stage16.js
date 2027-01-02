@@ -146,7 +146,7 @@ window.createStage16 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: neckPivot, type: 'beam', range: 145, label: 'ニーズヘッグの深淵ブレス弾' },
+    sight: { node: neckPivot, pattern: 'abyssalBreath', range: 155, warnText: '🐉 ニーズヘッグが翼を広げた！追尾する闇のブレス（瘴気）から全力で逃げろ！' },
 
     reset(playerGroup, camera) {
       dragonState = 'perched';

@@ -125,7 +125,7 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: upperJawPivot, type: 'lunge', range: 110, label: 'ワニ型巨像の泥水ブレス' },
+    sight: { node: upperJawPivot, pattern: 'waterSplash', range: 115, warnText: '🐊 ワニ型巨像が水辺から飛び出した！大顎噛みつき＆水しぶきに注意！' },
 
     reset(playerGroup, camera) {
       aiState = 'prowl';

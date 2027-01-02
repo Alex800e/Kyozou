@@ -125,7 +125,7 @@ window.createStage15 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headPivot, type: 'beam', range: 120, label: '九尾の狐の妖狐火弾' },
+    sight: { node: headPivot, pattern: 'foxfireConfuse', range: 130, warnText: '🦊 九尾の狐が尻尾から無数の鬼火（ホーミング弾）を放つ！当たると操作反転！' },
 
     reset(playerGroup, camera) {
       aiState = 'glide';

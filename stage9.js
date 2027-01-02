@@ -126,6 +126,7 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
   let leapCooldown = 1.2;
   let tongueCooldown = 4.0;
   let tongueCaughtPlayer = false;
+  let trapMashCount = 0;
   let targetYaw = 0;
   const tmpTipWorld = new THREE.Vector3();
 
@@ -149,7 +150,28 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: weakHead, type: 'lunge', range: 110, label: '蛙型巨像の粘液弾' },
+    sight: { node: weakHead, pattern: 'frogTongue', range: 115 },
+
+    triggerSightTongue(ctx) {
+      if (frogState !== 'idle' || ctx.isTrapped || tongueCooldown > 0) return false;
+      frogState = 'tongueAttack';
+      stateTimer = 0;
+      tongueCaughtPlayer = false;
+      trapMashCount = 0;
+      tonguePivot.visible = false;
+      ctx.setAlert('🐸 蛙型巨像の視線に入った！長い舌で引き寄せて飲み込もうとしている！', '#c0392b');
+      return true;
+    },
+
+    onTrapMash(ctx) {
+      if (frogState !== 'swallowed' || !ctx.isTrapped) return;
+      trapMashCount++;
+      if (trapMashCount >= 5) {
+        this.onCustomStab(null, ctx);
+      } else {
+        ctx.setAlert(`🐸 ボタン連打で脱出！（あと ${5 - trapMashCount} 回、または口内弱点を□/Fで刺せ！）`, '#d35400');
+      }
+    },
 
     reset(playerGroup, camera) {
       frogState = 'idle';

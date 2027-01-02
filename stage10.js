@@ -133,7 +133,7 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headPivot, type: 'lunge', range: 110, label: '猪型巨像の衝撃波' },
+    sight: { node: headPivot, pattern: 'smashCharge', range: 120, warnText: '🐗 猪型巨像が前足で地面を掻いた！柱ごと粉砕する一直線突進が来るぞ！' },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

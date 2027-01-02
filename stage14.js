@@ -118,7 +118,7 @@ window.createStage14 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headCenter.pivot, type: 'beam', range: 115, label: 'ケルベロスの獄炎弾' },
+    sight: { node: headCenter.pivot, pattern: 'tripleFireball', range: 125, warnText: '🔥 ケルベロスの3つの首が時間差で火炎弾を3連射してくる！連続回避しろ！' },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

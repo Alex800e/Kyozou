@@ -89,7 +89,7 @@ window.createStage1 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: weakHead, type: 'stomp', range: 85, label: '巨像の衝撃波攻撃' },
+    sight: { node: weakHead, pattern: 'boulderThrow', range: 90, warnText: '👁 人型巨像に見つかった！巨岩投げが来るぞ！柱に隠れるか回避しろ！' },
 
     reset(playerGroup, camera) {
       shakeOffTimer = 0;

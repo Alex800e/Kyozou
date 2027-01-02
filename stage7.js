@@ -136,7 +136,7 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headPivot, type: 'stomp', range: 125, label: 'キリン型巨像の光弾攻撃' },
+    sight: { node: headPivot, pattern: 'skyLaser', range: 155, warnText: '🦒 キリン型巨像の頭上から超長距離レーザーが薙ぎ払うぞ！' },
 
     reset(playerGroup, camera) {
       aiState = 'walk';

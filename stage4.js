@@ -140,7 +140,7 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: segments[0].group, type: 'beam', range: 120, label: '蛇型巨像の毒光弾' },
+    sight: { node: segments[0].group, pattern: 'acidPool', range: 125, warnText: '🐍 蛇型巨像に見つかった！高速の毒液が飛んでくる！横移動で避けろ！' },
 
     reset(playerGroup, camera) {
       headDist = 495;

@@ -118,7 +118,7 @@ window.createStage13 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headPivot, type: 'stomp', range: 115, label: 'ミノタウロスの破壊衝撃弾' },
+    sight: { node: headPivot, pattern: 'axeFissure', range: 125, warnText: '🪓 ミノタウロスが巨大戦斧を叩きつける！壁の向こうまで届く地割れが走るぞ！' },
 
     reset(playerGroup, camera) {
       aiState = 'walk';
