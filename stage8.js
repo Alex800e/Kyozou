@@ -122,7 +122,7 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
   ];
 
   const SHARK_ISLAND_RADIUS = 16.0;
-  let swimMode = 'freeRoam'; // 'freeRoam' | 'approachIsland' | 'surface' | 'dive'
+  let swimMode = 'freeRoam'; // 'freeRoam' | 'approachIsland' | 'islandBite' | 'surface' | 'dive'
   let modeTimer = 0;
   let nextModeDuration = 4.5;
   let targetDepthY = -2.0;
@@ -130,6 +130,7 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
   let shakeOffTimer = 0;
   let targetYaw = 0;
   let freeRoamAngle = 0;
+  let biteTimer = 0;
 
   function chooseNextOceanPattern(ctx, forceDive = false) {
     if (forceDive) {
@@ -172,6 +173,7 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
       shakeOffTimer = 0;
       targetYaw = 0;
       freeRoamAngle = 0;
+      biteTimer = 0;
       // 最初の小さい浮島の上からスタート
       playerGroup.position.set(0, 2.3, 26);
       sharkColossus.position.set(85, -2.5, -65);
@@ -252,7 +254,7 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
         const playerPos = ctx.playerPos || new THREE.Vector3(0, 0, 26);
 
         if (playerOnShark) {
-          if (swimMode === 'approachIsland' || swimMode === 'freeRoam') {
+          if (swimMode === 'approachIsland' || swimMode === 'islandBite' || swimMode === 'freeRoam') {
             chooseNextOceanPattern(ctx, true);
           } else {
             modeTimer += delta;
@@ -261,9 +263,9 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
             }
           }
         } else if (playerOnIsland) {
-          // プレイヤーが小さい浮島に乗ったら、その浮島へゆっくり近づく！
+          // プレイヤーが小さい浮島に乗ったら、その浮島へ真っ直ぐ近づいて噛みつく！
           hasMountedOnce = false;
-          swimMode = 'approachIsland';
+          if (swimMode !== 'islandBite') swimMode = 'approachIsland';
         } else {
           // プレイヤーが海を泳いでいる間は、サメは遠くを自由に泳ぐ！
           hasMountedOnce = false;
@@ -271,33 +273,59 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
         }
 
         let speed = 15.0;
-        if (swimMode === 'approachIsland') {
-          let nearestIsland = floatingIslands[0];
-          let minD = Infinity;
-          for (const isl of floatingIslands) {
-            const d = Math.hypot(isl.x - playerPos.x, isl.z - playerPos.z);
-            if (d < minD) {
-              minD = d;
-              nearestIsland = isl;
-            }
+        let bitingIsland = false;
+        let nearestIsland = floatingIslands[0];
+        let minD = Infinity;
+        for (const isl of floatingIslands) {
+          const d = Math.hypot(isl.x - playerPos.x, isl.z - playerPos.z);
+          if (d < minD) {
+            minD = d;
+            nearestIsland = isl;
           }
+        }
 
+        if (swimMode === 'approachIsland') {
           const toIslX = nearestIsland.x - sharkColossus.position.x;
           const toIslZ = nearestIsland.z - sharkColossus.position.z;
           const distToIsl = Math.hypot(toIslX, toIslZ);
 
-          if (distToIsl < 36) {
-            // 浮島のすぐ横にゆっくり浮上して通過する
-            targetDepthY = -1.1;
-            speed = 6.2;
-            targetYaw = Math.atan2(toIslX, toIslZ) + Math.PI * 0.42;
-            ctx.setAlert('サメ型巨像が浮島のそばにゆっくり浮上した！飛び乗って掴め！', '#1a5c38');
+          // 方向転換せず浮島へ真っ直ぐ接近し、近づいたら噛みつきアクションへ！
+          targetYaw = Math.atan2(toIslX, toIslZ);
+          if (distToIsl < 48) {
+            swimMode = 'islandBite';
+            biteTimer = 0;
+            ctx.setAlert('🦈 サメ型巨像が浮島めがけて大口を開けて噛みついてくる！頭へ飛び乗れ！', '#c0392b');
           } else {
-            // 浮島へ向かってゆっくりと近づく
-            targetDepthY = -2.8;
-            speed = 8.5;
-            targetYaw = Math.atan2(toIslX, toIslZ);
-            ctx.setAlert('サメ型巨像が浮島へゆっくり近づいてきている...', '#1b4f72');
+            targetDepthY = -2.2;
+            speed = 9.0;
+            ctx.setAlert('サメ型巨像が浮島へゆっくり真っ直ぐ近づいてきている...', '#1b4f72');
+          }
+        } else if (swimMode === 'islandBite') {
+          bitingIsland = true;
+          biteTimer += delta;
+          const toIslX = nearestIsland.x - sharkColossus.position.x;
+          const toIslZ = nearestIsland.z - sharkColossus.position.z;
+          const distToIsl = Math.hypot(toIslX, toIslZ);
+
+          // 方向転換せず浮島を正面に見据えたまま大顎で噛みつく！
+          targetYaw = Math.atan2(toIslX, toIslZ);
+          targetDepthY = -0.8;
+          speed = (distToIsl > 27) ? 6.5 : 0.8;
+
+          // 大口を開けてガブリと噛みつく顎アニメーション
+          if (biteTimer < 1.2) {
+            jawPivot.rotation.x = THREE.MathUtils.lerp(jawPivot.rotation.x, 0.78, delta * 6);
+          } else if (biteTimer < 1.7) {
+            jawPivot.rotation.x = THREE.MathUtils.lerp(jawPivot.rotation.x, 0.04, delta * 14);
+          } else if (biteTimer < 2.6) {
+            jawPivot.rotation.x = THREE.MathUtils.lerp(jawPivot.rotation.x, 0.65, delta * 5);
+          } else {
+            jawPivot.rotation.x = THREE.MathUtils.lerp(jawPivot.rotation.x, 0.06, delta * 12);
+          }
+
+          if (biteTimer >= 3.4) {
+            swimMode = 'approachIsland';
+            biteTimer = 0;
           }
         } else if (swimMode === 'freeRoam') {
           // プレイヤーが泳いでいる間は、遠くの沖合を自由に大きく回遊する
@@ -326,8 +354,11 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
           }
         }
 
-        targetYaw = helpers.avoidPillarsYaw(sharkColossus.position, targetYaw, SHARK_ISLAND_RADIUS, islandObstacles, 14);
-        sharkColossus.rotation.y = helpers.lerpAngle(sharkColossus.rotation.y, targetYaw, delta * 1.9);
+        // 浮島への接近・噛みつき中はターゲットの浮島を避けて方向転換しないようにする
+        if (!bitingIsland && swimMode !== 'approachIsland') {
+          targetYaw = helpers.avoidPillarsYaw(sharkColossus.position, targetYaw, SHARK_ISLAND_RADIUS, islandObstacles, 14);
+        }
+        sharkColossus.rotation.y = helpers.lerpAngle(sharkColossus.rotation.y, targetYaw, delta * 2.2);
         sharkColossus.translateZ(delta * speed);
 
         // 浮島をすり抜けない押し戻し（深く潜っているときは下を通過できる）
@@ -342,7 +373,9 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
 
         sharkRollPivot.rotation.z = THREE.MathUtils.lerp(sharkRollPivot.rotation.z, Math.sin(time * 1.8) * 0.08, delta * 3);
         tailPivot.rotation.y = Math.sin(time * (swimMode === 'dive' ? 7.0 : 5.0)) * 0.36;
-        jawPivot.rotation.x = (swimMode !== 'dive') ? 0.14 : 0.05;
+        if (!bitingIsland) {
+          jawPivot.rotation.x = (swimMode !== 'dive') ? 0.14 : 0.05;
+        }
 
         // 海中に入っているときに掴んでいない（立っているだけ）なら水圧で後方へ押し流される！
         // 海上に出ている間（playerPos.y >= -0.4）は掴まなくても自由に歩ける

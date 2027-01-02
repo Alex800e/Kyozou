@@ -1060,6 +1060,14 @@
     const isOnColossus = Boolean(attachedMesh && !attachedMesh.userData.isPillar);
     const isBackToOverview = (!isOnColossus && ((isGrounded && !standingMesh && !isGrabbing) || (attachedMesh && attachedMesh.userData.isPillar)));
 
+    // 巨像に乗っている間は酔い防止のため視点を固定（右スティック・マウス回転を無効化）
+    controls.enableRotate = !isOnColossus;
+    if (isOnColossus) {
+      camRotX = 0;
+      camRotY = 0;
+      manualLookUp = 0;
+    }
+
     controls.target.copy(worldPlayerPos).add(tmpTargetOffset);
     camOffset.copy(camera.position).sub(controls.target);
     camSpherical.setFromVector3(camOffset);
@@ -1079,9 +1087,15 @@
     }
 
     let cameraAdjusted = false;
-    if (isOnColossus && camZoom === 0) {
-      if (Math.abs(camSpherical.radius - colossusDesiredRadius) > 0.12) {
-        camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, colossusDesiredRadius, Math.min(1, delta * 5.0));
+    if (isOnColossus) {
+      // 添付画像と同じ「少し上から主人公を見下ろす安定した固定アングル」を維持する
+      const FIXED_COLOSSUS_PHI = 1.05; // 水平より約30度上からの見下ろし
+      if (Math.abs(camSpherical.radius - colossusDesiredRadius) > 0.08) {
+        camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, colossusDesiredRadius, Math.min(1, delta * 5.5));
+        cameraAdjusted = true;
+      }
+      if (Math.abs(camSpherical.phi - FIXED_COLOSSUS_PHI) > 0.01) {
+        camSpherical.phi = THREE.MathUtils.lerp(camSpherical.phi, FIXED_COLOSSUS_PHI, Math.min(1, delta * 6.0));
         cameraAdjusted = true;
       }
     } else if (autoZoomTargetRadius !== null) {

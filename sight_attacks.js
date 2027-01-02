@@ -49,11 +49,28 @@ window.createSightAttackSystem = function (scene, mats) {
   sandBurstMesh.visible = false;
   fxGroup.add(sandBurstMesh);
 
-  // ステージ16：ニーズヘッグ用闇の瘴気クラウド
-  const miasmaMat = new THREE.MeshBasicMaterial({ color: 0x551177, transparent: true, opacity: 0.62, side: THREE.DoubleSide });
-  const miasmaMesh = new THREE.Mesh(new THREE.SphereGeometry(13.0, 16, 16), miasmaMat);
-  miasmaMesh.visible = false;
-  fxGroup.add(miasmaMesh);
+  // ステージ16：ニーズヘッグ用 ゴジラ風の極太「闇のブレス」放射ビーム＋着弾フレア
+  const breathCoreMat = new THREE.MeshBasicMaterial({ color: 0xcc66ff, transparent: true, opacity: 0.92 });
+  const breathCoreMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.8, 1, 14), breathCoreMat);
+  breathCoreMesh.visible = false;
+  fxGroup.add(breathCoreMesh);
+
+  const breathOuterMat = new THREE.MeshBasicMaterial({ color: 0x551188, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+  const breathOuterMesh = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 6.2, 1, 14), breathOuterMat);
+  breathOuterMesh.visible = false;
+  fxGroup.add(breathOuterMesh);
+
+  const breathFlareMat = new THREE.MeshBasicMaterial({ color: 0xaa33ff, transparent: true, opacity: 0.72 });
+  const breathFlareMesh = new THREE.Mesh(new THREE.SphereGeometry(6.5, 14, 14), breathFlareMat);
+  breathFlareMesh.visible = false;
+  fxGroup.add(breathFlareMesh);
+
+  // ステージ2：鳥型巨像が足で掴んでいる石（投げつけ予備動作）
+  const talonRockMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.2, 5.6), mats.stone);
+  talonRockMesh.visible = false;
+  fxGroup.add(talonRockMesh);
+
+  const breathSweepPos = new THREE.Vector3();
 
   // 動的オブジェクトプール（飛翔弾・毒溜まり・落石・鬼火・砕けた岩片）
   const activeProjectiles = [];
@@ -110,7 +127,10 @@ window.createSightAttackSystem = function (scene, mats) {
     fissureMesh.visible = false;
     finMesh.visible = false;
     sandBurstMesh.visible = false;
-    miasmaMesh.visible = false;
+    breathCoreMesh.visible = false;
+    breathOuterMesh.visible = false;
+    breathFlareMesh.visible = false;
+    talonRockMesh.visible = false;
     screenOverlay.style.opacity = '0';
     clearPool(activeProjectiles);
     clearPool(activeHazards);
@@ -134,9 +154,11 @@ window.createSightAttackSystem = function (scene, mats) {
       mesh,
       pos: opts.start.clone(),
       vel: opts.vel.clone(),
+      colorHex: opts.color || 0xffffff,
       gravity: opts.gravity || 0,
       homing: Boolean(opts.homing),
       homingSpeed: opts.homingSpeed || 22,
+      blockedByPillars: opts.blockedByPillars !== false,
       life: opts.life || 3.5,
       hitRadius: opts.hitRadius || 6.0,
       onHit: opts.onHit || null,
@@ -200,7 +222,7 @@ window.createSightAttackSystem = function (scene, mats) {
     } else if (confuseTimer > 0) {
       screenOverlay.style.background = 'radial-gradient(circle, rgba(160,60,220,0.08) 45%, rgba(160,40,210,0.48) 100%)';
       screenOverlay.style.opacity = '1';
-    } else if (miasmaMesh.visible) {
+    } else if (breathCoreMesh.visible) {
       screenOverlay.style.background = 'radial-gradient(circle, rgba(60,10,90,0.12) 40%, rgba(40,0,65,0.52) 100%)';
       screenOverlay.style.opacity = '1';
     } else {
@@ -251,10 +273,28 @@ window.createSightAttackSystem = function (scene, mats) {
       const distToPlayer = pr.pos.distanceTo(ctx.playerPos);
       let remove = pr.life <= 0;
 
-      if (!ctx.isOnColossus && distToPlayer < pr.hitRadius) {
+      // 柱（物陰）との衝突判定：物陰に隠れてホーミング弾や投擲弾を防げるようにする！
+      if (!remove && pr.blockedByPillars && ctx.stage && ctx.stage.parts) {
+        for (const pMesh of ctx.stage.parts) {
+          if (!pMesh.userData.isPillar || !pMesh.visible) continue;
+          pMesh.updateWorldMatrix(true, false);
+          const localP = pMesh.worldToLocal(pr.pos.clone());
+          const g = pMesh.geometry.parameters;
+          const pad = 1.6;
+          if (Math.abs(localP.x) <= g.width / 2 + pad &&
+              Math.abs(localP.y) <= g.height / 2 + pad &&
+              Math.abs(localP.z) <= g.depth / 2 + pad) {
+            triggerWave(pr.pos, pr.colorHex, 3.2);
+            remove = true;
+            break;
+          }
+        }
+      }
+
+      if (!remove && !ctx.isOnColossus && distToPlayer < pr.hitRadius) {
         if (pr.onHit) pr.onHit(pr, ctx);
         remove = true;
-      } else if (pr.pos.y <= 0.3) {
+      } else if (!remove && pr.pos.y <= 0.3) {
         if (pr.onGround) pr.onGround(pr, ctx);
         remove = true;
       }
@@ -294,7 +334,10 @@ window.createSightAttackSystem = function (scene, mats) {
       fissureMesh.visible = false;
       finMesh.visible = false;
       sandBurstMesh.visible = false;
-      miasmaMesh.visible = false;
+      breathCoreMesh.visible = false;
+      breathOuterMesh.visible = false;
+      breathFlareMesh.visible = false;
+      talonRockMesh.visible = false;
       state = 'idle';
       return;
     }
@@ -363,7 +406,14 @@ window.createSightAttackSystem = function (scene, mats) {
         activePattern === 'roarQuakeStomp' ? 1.15 :
         activePattern === 'burrowAmbush' ? 1.3 : 1.0;
 
-      if (activePattern !== 'silentTalon') {
+      if (activePattern === 'talonRockThrow') {
+        // 鳥型巨像：足で石を掴んで構える予備動作（お腹からのチャージ球は出さない）
+        chargeMesh.visible = false;
+        talonRockMesh.visible = true;
+        talonRockMesh.position.copy(originPos);
+        talonRockMesh.rotation.y += delta * 2.5;
+        warnMat.opacity = 0.35 + Math.abs(Math.sin(time * 16)) * 0.45;
+      } else if (activePattern !== 'silentTalon') {
         chargeMesh.position.copy(originPos).addScaledVector(forwardDir, 4.0);
         const pulse = 0.8 + (timer / telegraphDuration) * 1.4 + Math.sin(time * 24) * 0.2;
         chargeMesh.scale.setScalar(pulse);
@@ -392,6 +442,7 @@ window.createSightAttackSystem = function (scene, mats) {
 
       if (ctx.isOnColossus && activePattern !== 'silentTalon') {
         chargeMesh.visible = false;
+        talonRockMesh.visible = false;
         warnRing.visible = false;
         state = 'idle';
         cooldown = 3.5;
@@ -442,22 +493,28 @@ window.createSightAttackSystem = function (scene, mats) {
           warnRing.visible = false;
         }
       });
-    } else if (activePattern === 'diveWind') {
-      // ステージ2：上空からの急降下風圧弾
-      const dir = new THREE.Vector3().subVectors(targetPos, start).normalize();
+    } else if (activePattern === 'talonRockThrow') {
+      // ステージ2：鳥型巨像が足で掴んだ石を放物線で投げつける！
+      talonRockMesh.visible = false;
+      const rockStart = originPos.clone();
+      const flightTime = 1.15;
+      const vx = (targetPos.x - rockStart.x) / flightTime;
+      const vz = (targetPos.z - rockStart.z) / flightTime;
+      const vy = (targetPos.y - rockStart.y + 0.5 * 34 * flightTime * flightTime) / flightTime;
       spawnProjectile({
-        start,
-        vel: dir.multiplyScalar(78),
-        radius: 4.2,
-        color: 0xd8f4ff,
-        emissive: 0x336688,
-        hitRadius: 10.5,
+        start: rockStart,
+        vel: new THREE.Vector3(vx, vy, vz),
+        gravity: 34,
+        radius: 3.4,
+        isBox: true,
+        color: 0x6b655d,
+        hitRadius: 8.5,
         onHit: (pr, c) => {
-          triggerWave(pr.pos, 0xaaddff, 7.5);
-          knockPlayerAway(c, originPos, 30, '状態：【急降下の烈風で吹き飛ばされた！】空からの視線に注意！');
+          triggerWave(pr.pos, 0xddbb88, 6.0);
+          knockPlayerAway(c, pr.pos, 26, '状態：【鳥が足で投げた巨石が直撃した！】');
         },
         onGround: (pr) => {
-          triggerWave(pr.pos, 0xaaddff, 7.0);
+          triggerWave(pr.pos, 0xddbb88, 6.0);
           warnRing.visible = false;
         }
       });
@@ -642,12 +699,15 @@ window.createSightAttackSystem = function (scene, mats) {
       }
       warnRing.visible = false;
     } else if (activePattern === 'abyssalBreath') {
-      // ステージ16：フィールドを覆う追尾「闇のブレス（瘴気）」
-      miasmaMesh.visible = true;
-      miasmaMesh.position.set(originPos.x, Math.max(4, ctx.playerPos.y + 4), originPos.z);
+      // ステージ16：ゴジラのように口から極太の「闇のブレス」を吐き続ける！
+      breathCoreMesh.visible = true;
+      breathOuterMesh.visible = true;
+      breathFlareMesh.visible = true;
+      breathSweepPos.copy(targetPos);
+      breathSweepPos.y = Math.max(0.5, targetPos.y);
       miasmaHitTick = 0;
       warnRing.visible = false;
-      ctx.setAlert('🐉 ニーズヘッグの闇の瘴気が追尾してくる！全力で逃げろ！', '#6c3483');
+      ctx.setAlert('🐉 ニーズヘッグが口から闇のブレスを吐き続けている！全力で逃げろ！', '#6c3483');
     }
   }
 
@@ -763,25 +823,47 @@ window.createSightAttackSystem = function (scene, mats) {
         finishAttack(4.8);
       }
     } else if (activePattern === 'abyssalBreath') {
-      // ステージ16：闇の瘴気が4.2秒間プレイヤーを追尾！
-      const dir = new THREE.Vector3(ctx.playerPos.x - miasmaMesh.position.x, 0, ctx.playerPos.z - miasmaMesh.position.z);
-      const dist = dir.length();
-      if (dist > 0.5) {
-        dir.divideScalar(dist);
-        miasmaMesh.position.addScaledVector(dir, 14.5 * delta);
+      // ステージ16：ニーズヘッグの口から地上へゴジラのように極太の闇のブレスを4.0秒間吐き続け、プレイヤーを追尾薙ぎ払い！
+      const breathOrigin = originPos.clone().addScaledVector(forwardDir, 6.0);
+      const chaseDir = new THREE.Vector3(
+        ctx.playerPos.x - breathSweepPos.x,
+        0,
+        ctx.playerPos.z - breathSweepPos.z
+      );
+      const chaseDist = chaseDir.length();
+      if (chaseDist > 0.5) {
+        chaseDir.divideScalar(chaseDist);
+        breathSweepPos.addScaledVector(chaseDir, 15.5 * delta);
       }
-      miasmaMesh.position.y = Math.max(4, ctx.playerPos.y + 4);
-      const s = 1.0 + Math.sin(time * 6) * 0.14;
-      miasmaMesh.scale.setScalar(s);
+      breathSweepPos.y = Math.max(0.5, ctx.playerPos.y);
+
+      const mid = new THREE.Vector3().addVectors(breathOrigin, breathSweepPos).multiplyScalar(0.5);
+      const len = Math.max(1, breathOrigin.distanceTo(breathSweepPos));
+      const beamDir = new THREE.Vector3().subVectors(breathSweepPos, breathOrigin).normalize();
+      const beamQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), beamDir);
+      const pulse = 1.0 + Math.sin(time * 24) * 0.18;
+
+      breathCoreMesh.position.copy(mid);
+      breathCoreMesh.scale.set(pulse, len, pulse);
+      breathCoreMesh.quaternion.copy(beamQuat);
+
+      breathOuterMesh.position.copy(mid);
+      breathOuterMesh.scale.set(pulse * 1.15, len, pulse * 1.15);
+      breathOuterMesh.quaternion.copy(beamQuat);
+
+      breathFlareMesh.position.copy(breathSweepPos);
+      breathFlareMesh.scale.setScalar(0.95 + Math.sin(time * 20) * 0.25);
 
       miasmaHitTick -= delta;
-      if (!ctx.isOnColossus && dist < 13.5 && miasmaHitTick <= 0) {
-        miasmaHitTick = 0.85;
-        knockPlayerAway(ctx, miasmaMesh.position, 20, '状態：【ニーズヘッグの闇の瘴気に呑まれた！】全力で逃げろ！');
+      if (!ctx.isOnColossus && chaseDist < 9.5 && miasmaHitTick <= 0) {
+        miasmaHitTick = 0.75;
+        knockPlayerAway(ctx, breathSweepPos, 24, '状態：【ニーズヘッグの闇のブレスを浴びた！】柱の陰や横へ全力で逃げろ！');
       }
-      if (timer >= 4.2 || ctx.isOnColossus) {
-        miasmaMesh.visible = false;
-        finishAttack(5.5);
+      if (timer >= 4.0 || ctx.isOnColossus) {
+        breathCoreMesh.visible = false;
+        breathOuterMesh.visible = false;
+        breathFlareMesh.visible = false;
+        finishAttack(5.2);
       }
     } else {
       // 弾発射型の完了待ち

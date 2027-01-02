@@ -43,11 +43,19 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
   const birdRollPivot = new THREE.Group();
   birdColossus.add(birdRollPivot);
 
-  // 胴体・頭部・くちばし・尾羽
+  // 胴体・頭部・くちばし・尾羽・足（石を掴んで投げつける爪）
   makePart(8, 6, 26, 0, 3, 0, mats.fur, birdRollPivot, parts, { isBirdPart: true });
   makePart(5.5, 5, 7, 0, 5.5, 14.5, mats.stone, birdRollPivot, parts, { isBirdPart: true });
   makePart(2.8, 2.2, 6, 0, 4.5, 20, mats.beak, birdRollPivot, parts, { isBirdPart: true });
   makePart(9, 1.5, 14, 0, 2.2, -18, mats.fur, birdRollPivot, parts, { isBirdPart: true });
+
+  const talonPivot = new THREE.Group();
+  talonPivot.position.set(0, -1.8, 2.0);
+  birdRollPivot.add(talonPivot);
+  makePart(1.6, 3.6, 1.8, -2.2, 0.8, 0, mats.beak, talonPivot, null);
+  makePart(1.6, 3.6, 1.8, 2.2, 0.8, 0, mats.beak, talonPivot, null);
+  makePart(2.2, 1.0, 3.0, -2.2, -1.0, 0.8, mats.stone, talonPivot, null);
+  makePart(2.2, 1.0, 3.0, 2.2, -1.0, 0.8, mats.stone, talonPivot, null);
 
   // 弱点紋章（3か所：背中・左翼・尾羽）
   const weakBack = makePart(4.5, 0.45, 5.5, 0, 6.25, 0, mats.weakPoint, birdRollPivot, null);
@@ -109,7 +117,7 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: birdRollPivot, pattern: 'diveWind', range: 145, warnText: '👁 鳥型巨像の空からの視線に捉えられた！急降下の烈風が来るぞ！' },
+    sight: { node: talonPivot, pattern: 'talonRockThrow', range: 145, warnText: '🦅 鳥型巨像が足で石を掴んだ！投げつけてくるぞ！' },
 
     reset(playerGroup, camera) {
       birdState = 'perched';
