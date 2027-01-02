@@ -126,6 +126,7 @@ window.createStage5 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: upperJawPivot, pattern: 'waterSplash', range: 115, warnText: '🐊 ワニ型巨像が水辺から飛び出した！大顎噛みつき＆水しぶきに注意！' },
+    lure: { node: crocColossus, speed: 10.0, minDist: 32, radius: CROC_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'prowl';

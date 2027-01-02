@@ -112,6 +112,7 @@ window.createStage3 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headPivot, pattern: 'howlDash', range: 110, warnText: '🐺 ワォォーン！犬型巨像が遠吠えを上げた！高速突進が来るぞ！' },
+    lure: { node: dogColossus, speed: 9.0, minDist: 28, radius: DOG_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

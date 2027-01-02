@@ -126,6 +126,7 @@ window.createStage15 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headPivot, pattern: 'foxfireConfuse', range: 130, warnText: '🦊 九尾の狐が尻尾から無数の鬼火（ホーミング弾）を放つ！当たると操作反転！' },
+    lure: { node: foxColossus, speed: 11.0, minDist: 30, radius: FOX_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'glide';

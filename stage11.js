@@ -144,6 +144,7 @@ window.createStage11 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headPivot, pattern: 'roarQuakeStomp', range: 130, warnText: '🐘 象型巨像が鼻を高く上げて咆哮する！衝撃波と落石が来るぞ！' },
+    lure: { node: elephantColossus, speed: 8.5, minDist: 36, radius: ELEPHANT_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'walk';

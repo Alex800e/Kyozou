@@ -163,6 +163,7 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: sharkRollPivot, pattern: 'finBreach', range: 130, warnText: '🦈 サメの背びれが猛スピードで迫ってくる！下からの突き上げに注意！' },
+    lure: { node: sharkColossus, speed: 12.0, minDist: 28, radius: SHARK_ISLAND_RADIUS, obstacles: islandObstacles },
 
     reset(playerGroup, camera) {
       swimMode = 'freeRoam';

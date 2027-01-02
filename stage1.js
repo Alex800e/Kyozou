@@ -90,6 +90,7 @@ window.createStage1 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: weakHead, pattern: 'boulderThrow', range: 90, warnText: '👁 人型巨像に見つかった！巨岩投げが来るぞ！柱に隠れるか回避しろ！' },
+    lure: { node: colossus, speed: 6.5, minDist: 22, radius: COLOSSUS_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       shakeOffTimer = 0;

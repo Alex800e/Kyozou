@@ -151,6 +151,7 @@ window.createStage9 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: weakHead, pattern: 'frogTongue', range: 115 },
+    lure: { node: frogColossus, speed: 9.0, minDist: 28, radius: FROG_RADIUS, obstacles: pillarObstacles },
 
     triggerSightTongue(ctx) {
       if (frogState !== 'idle' || ctx.isTrapped || tongueCooldown > 0) return false;

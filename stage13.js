@@ -119,6 +119,7 @@ window.createStage13 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headPivot, pattern: 'axeFissure', range: 125, warnText: '🪓 ミノタウロスが巨大戦斧を叩きつける！壁の向こうまで届く地割れが走るぞ！' },
+    lure: { node: minotaur, speed: 8.5, minDist: 30, radius: MINOTAUR_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'walk';

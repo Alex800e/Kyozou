@@ -141,6 +141,21 @@ window.createStage4 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: segments[0].group, pattern: 'acidPool', range: 125, warnText: '🐍 蛇型巨像に見つかった！高速の毒液が飛んでくる！横移動で避けろ！' },
+    lure: {
+      customLure(delta, time, pPos) {
+        // 光に引き寄せられて蛇がプレイヤーの方へ進み寄ってくる
+        headDist += delta * 10.0;
+        const head = segments[0].group;
+        const dx = pPos.x - head.position.x;
+        const dz = pPos.z - head.position.z;
+        if (Math.hypot(dx, dz) > 22) {
+          for (const s of segments) {
+            s.group.position.x += Math.sign(dx) * Math.min(Math.abs(dx), delta * 6.0);
+            s.group.position.z += Math.sign(dz) * Math.min(Math.abs(dz), delta * 6.0);
+          }
+        }
+      }
+    },
 
     reset(playerGroup, camera) {
       headDist = 495;

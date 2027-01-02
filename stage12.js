@@ -139,6 +139,20 @@ window.createStage12 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: segments[0].group, pattern: 'burrowAmbush', range: 125, warnText: '🏜 ミミズ型巨像が砂に潜った…！足元から突然飛び出してくるぞ！' },
+    lure: {
+      customLure(delta, time, pPos) {
+        headDist += delta * 12.0;
+        const head = segments[0].group;
+        const dx = pPos.x - head.position.x;
+        const dz = pPos.z - head.position.z;
+        if (Math.hypot(dx, dz) > 22) {
+          for (const s of segments) {
+            s.group.position.x += Math.sign(dx) * Math.min(Math.abs(dx), delta * 6.5);
+            s.group.position.z += Math.sign(dz) * Math.min(Math.abs(dz), delta * 6.5);
+          }
+        }
+      }
+    },
 
     reset(playerGroup, camera) {
       headDist = 470;

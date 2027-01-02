@@ -118,6 +118,19 @@ window.createStage2 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: talonPivot, pattern: 'talonRockThrow', range: 145, warnText: '🦅 鳥型巨像が足で石を掴んだ！投げつけてくるぞ！' },
+    lure: {
+      customLure(delta, time, pPos) {
+        if (birdState === 'perched') birdState = 'takingOff';
+        const dx = pPos.x - birdColossus.position.x;
+        const dz = pPos.z - birdColossus.position.z;
+        if (Math.hypot(dx, dz) > 26) {
+          birdColossus.rotation.y = lerpAngle(birdColossus.rotation.y, Math.atan2(dx, dz), delta * 2.5);
+          birdColossus.translateZ(delta * 20);
+        }
+        birdColossus.position.y = THREE.MathUtils.lerp(birdColossus.position.y, Math.max(pPos.y + 8, 30), delta * 1.6);
+        helpers.resolveFlyingPillars(birdColossus.position, 44, pillarObstacles, -1);
+      }
+    },
 
     reset(playerGroup, camera) {
       birdState = 'perched';

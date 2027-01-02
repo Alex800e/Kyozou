@@ -119,6 +119,7 @@ window.createStage14 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headCenter.pivot, pattern: 'tripleFireball', range: 125, warnText: '🔥 ケルベロスの3つの首が時間差で火炎弾を3連射してくる！連続回避しろ！' },
+    lure: { node: cerberus, speed: 10.5, minDist: 30, radius: CERBERUS_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

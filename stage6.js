@@ -129,6 +129,19 @@ window.createStage6 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: owlHeadPivot, pattern: 'silentTalon', range: 145 },
+    lure: {
+      customLure(delta, time, pPos) {
+        if (owlState === 'perched') owlState = 'takingOff';
+        const dx = pPos.x - owlColossus.position.x;
+        const dz = pPos.z - owlColossus.position.z;
+        if (Math.hypot(dx, dz) > 26) {
+          owlColossus.rotation.y = helpers.lerpAngle(owlColossus.rotation.y, Math.atan2(dx, dz), delta * 2.5);
+          owlColossus.translateZ(delta * 20);
+        }
+        owlColossus.position.y = THREE.MathUtils.lerp(owlColossus.position.y, Math.max(pPos.y + 8, 34), delta * 1.6);
+        helpers.resolveFlyingPillars(owlColossus.position, 44, pillarObstacles, -1);
+      }
+    },
 
     reset(playerGroup, camera) {
       owlState = 'perched';

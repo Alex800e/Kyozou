@@ -134,6 +134,7 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headPivot, pattern: 'smashCharge', range: 120, warnText: '🐗 猪型巨像が前足で地面を掻いた！柱ごと粉砕する一直線突進が来るぞ！' },
+    lure: { node: boarColossus, speed: 12.0, minDist: 28, radius: BOAR_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

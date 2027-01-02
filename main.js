@@ -115,6 +115,29 @@
   needleBlade.castShadow = true;
   needlePivot.add(needleBlade);
   needlePivot.rotation.set(0.35, 0, -0.15);
+
+  // 武器を上に掲げたときの光エフェクト（発光球・天へ伸びる光の柱・ポイントライト）
+  const weaponGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff5aa, transparent: true, opacity: 0.85 });
+  const weaponGlowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), weaponGlowMat);
+  weaponGlowMesh.position.y = 1.15;
+  weaponGlowMesh.visible = false;
+  needlePivot.add(weaponGlowMesh);
+
+  const weaponBeamMat = new THREE.MeshBasicMaterial({
+    color: 0xffee99,
+    transparent: true,
+    opacity: 0.32,
+    side: THREE.DoubleSide
+  });
+  const weaponLightBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.85, 140, 12, 1, true), weaponBeamMat);
+  weaponLightBeam.position.y = 71.0;
+  weaponLightBeam.visible = false;
+  needlePivot.add(weaponLightBeam);
+
+  const weaponPointLight = new THREE.PointLight(0xffee88, 0, 45);
+  weaponPointLight.position.set(0, 1.3, 0);
+  needlePivot.add(weaponPointLight);
+
   scene.add(playerGroup);
 
   // パーツ生成ヘルパー（各ステージへ渡す）
@@ -251,6 +274,8 @@
   let grabbedMesh = null;
   let standingMesh = null;
   let isTrapped = false;
+  let isRaisingWeapon = false;
+  let wasRaisingWeapon = false;
 
   // 巨像に乗った時の主人公ズーム管理＆カメラ追従デルタ
   const COLOSSUS_ZOOM_RADIUS = 8.0;
@@ -284,6 +309,51 @@
 
   // 全16巨像の固有視線攻撃システム（sight_attacks.js）
   const sightSystem = window.createSightAttackSystem(scene, mats);
+
+  // 全16巨像共通：武器を掲げて光らせたときに巨像をおびき寄せる処理
+  function applyColossusLure(delta, time) {
+    if (bossDefeated || !activeStage.lure) return;
+    const lure = activeStage.lure;
+    playerGroup.getWorldPosition(stagePlayerPos);
+
+    if (lure.customLure) {
+      lure.customLure(delta, time, stagePlayerPos);
+      return;
+    }
+
+    const node = lure.node;
+    if (!node) return;
+
+    const toX = stagePlayerPos.x - node.position.x;
+    const toZ = stagePlayerPos.z - node.position.z;
+    const horizDist = Math.hypot(toX, toZ);
+    const minDist = lure.minDist || 28;
+
+    if (horizDist > minDist) {
+      let desiredYaw = Math.atan2(toX, toZ);
+      if (lure.obstacles && !lure.isFlying) {
+        desiredYaw = helpers.avoidPillarsYaw(node.position, desiredYaw, lure.radius || 22, lure.obstacles, 22);
+      }
+      node.rotation.y = helpers.lerpAngle(node.rotation.y, desiredYaw, delta * 2.4);
+      node.translateZ(delta * (lure.speed || 11.0));
+
+      if (lure.obstacles) {
+        if (lure.isFlying) {
+          helpers.resolveFlyingPillars(node.position, lure.radius || 40, lure.obstacles, -1);
+        } else {
+          helpers.resolveCirclePillars(node.position, lure.radius || 22, lure.obstacles, node.position.y, 1.8);
+        }
+      }
+    }
+
+    // 飛行巨像はプレイヤーがいる柱の高さ付近まで舞い降りてくる
+    if (lure.isFlying) {
+      const targetY = Math.max(stagePlayerPos.y + 8, lure.minAlt || 34);
+      node.position.y = THREE.MathUtils.lerp(node.position.y, targetY, delta * 1.4);
+    }
+
+    node.updateMatrixWorld(true);
+  }
 
   let prevJumpPressed = false;
   let prevGrabPressed = false;
@@ -833,7 +903,7 @@
       if (isBtnPressed(gp, 4)) camZoom += 1;
       if (isBtnPressed(gp, 6)) camZoom -= 1;
 
-      const jumpPressed = isBtnPressed(gp, 0) || isBtnPressed(gp, 3);
+      const jumpPressed = isBtnPressed(gp, 0);
       if (jumpPressed && !prevJumpPressed) doJump();
       prevJumpPressed = jumpPressed;
 
@@ -869,9 +939,17 @@
       moveY /= inputLen;
     }
 
-    // --- 針の突き刺しアニメーション ---
+    // --- 武器を上に掲げて光らせる（Eキー / PS4 △ボタン押し続け） ---
+    const gpRaisePressed = Boolean(gp && (isBtnPressed(gp, 3) || isBtnPressed(gp, 10)));
+    isRaisingWeapon = Boolean((keys['KeyE'] || gpRaisePressed) && !isGrabbing && !isTrapped && stabTimer === 0);
+
+    // --- 針の突き刺し / 武器掲げ光アニメーション ---
     if (stabTimer > 0) {
       stabTimer = Math.max(0, stabTimer - delta);
+      weaponGlowMesh.visible = false;
+      weaponLightBeam.visible = false;
+      weaponPointLight.intensity = 0;
+      bladeMat.emissive.setHex(0x112233);
       const progress = 1 - (stabTimer / STAB_DURATION);
       if (progress < 0.35) {
         const t = progress / 0.35;
@@ -886,9 +964,24 @@
         needlePivot.position.y = 0.45 + t * 0.6;
         needlePivot.rotation.x = 2.85 - t * 2.5;
       }
+    } else if (isRaisingWeapon) {
+      // 武器を頭上へ真っ直ぐ掲げて眩しく光らせる！
+      needlePivot.position.lerp(new THREE.Vector3(0.0, 2.3, 0.0), Math.min(1, delta * 12));
+      needlePivot.rotation.set(0, 0, 0);
+      bladeMat.emissive.setHex(0xffee77);
+      weaponGlowMesh.visible = true;
+      weaponLightBeam.visible = true;
+      const pulse = 1.0 + Math.sin(time * 14) * 0.22;
+      weaponGlowMesh.scale.setScalar(pulse);
+      weaponBeamMat.opacity = 0.25 + Math.abs(Math.sin(time * 9)) * 0.22;
+      weaponPointLight.intensity = 3.5 + Math.sin(time * 12) * 0.8;
     } else {
       needlePivot.position.set(0.45, 1.05, 0.15);
       needlePivot.rotation.set(0.35, 0, -0.15);
+      bladeMat.emissive.setHex(0x112233);
+      weaponGlowMesh.visible = false;
+      weaponLightBeam.visible = false;
+      weaponPointLight.intensity = 0;
     }
 
     // 弱点フラッシュ
@@ -902,9 +995,21 @@
     // --- 現在のステージ（巨像）の更新 ---
     activeStage.update(delta, time, getStageContext());
 
-    // --- 全16巨像固有：視線検知＆攻撃の更新 ---
+    // --- 全16巨像固有：視線検知＆攻撃の更新 ＋ 武器の光によるおびき寄せ ---
     const currentAttached = isGrabbing ? grabbedMesh : standingMesh;
     const currentlyOnColossus = Boolean(currentAttached && !currentAttached.userData.isPillar);
+
+    if (isRaisingWeapon && !currentlyOnColossus && !bossDefeated) {
+      applyColossusLure(delta, time);
+      setStatus('状態：【武器を掲げて光を放っている！】巨像がこちらへおびき寄せられる！', '#b7791f');
+      if (!wasRaisingWeapon) {
+        setAlert('✨ 掲げた武器の光に気づき、巨像がこちらへおびき寄せられている！', '#b7791f');
+      }
+    } else if (wasRaisingWeapon && !currentlyOnColossus) {
+      setStatus(activeStage.groundHint, '#1a5c38');
+    }
+    wasRaisingWeapon = isRaisingWeapon;
+
     const sightCtx = getStageContext();
     sightCtx.stage = activeStage;
     sightCtx.isOnColossus = currentlyOnColossus;

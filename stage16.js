@@ -139,6 +139,7 @@ window.createStage16 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: mouthNode, pattern: 'abyssalBreath', range: 175, warnText: '🐉 ニーズヘッグが口からゴジラのような極太の闇のブレスを吐くぞ！' },
+    lure: { node: nidhogg, speed: 24.0, minDist: 26, radius: 44, obstacles: pillarObstacles, isFlying: true, minAlt: 34 },
 
     reset(playerGroup, camera) {
       flightAngle = 0.6;

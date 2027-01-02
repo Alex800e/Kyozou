@@ -137,6 +137,7 @@ window.createStage7 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headPivot, pattern: 'skyLaser', range: 155, warnText: '🦒 キリン型巨像の頭上から超長距離レーザーが薙ぎ払うぞ！' },
+    lure: { node: giraffeColossus, speed: 9.5, minDist: 32, radius: GIRAFFE_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {
       aiState = 'walk';
