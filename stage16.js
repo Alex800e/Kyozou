@@ -138,7 +138,7 @@ window.createStage16 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: mouthNode, pattern: 'abyssalBreath', range: 175, warnText: '🐉 ニーズヘッグが口からゴジラのような極太の闇のブレスを吐くぞ！' },
+    sight: { node: mouthNode, pattern: 'abyssalBreath', range: 175, warnText: '🐉 ニーズヘッグが口に闇のエネルギーを収束している…正面一直線に極太ブレスが来るぞ！' },
     lure: { node: nidhogg, speed: 24.0, minDist: 26, radius: 44, obstacles: pillarObstacles, isFlying: true, minAlt: 34 },
 
     reset(playerGroup, camera) {

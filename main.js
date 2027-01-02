@@ -311,13 +311,13 @@
   const sightSystem = window.createSightAttackSystem(scene, mats);
 
   // 全16巨像共通：武器を掲げて光らせたときに巨像をおびき寄せる処理
-  function applyColossusLure(delta, time) {
+  function applyColossusLure(delta, time, ctx) {
     if (bossDefeated || !activeStage.lure) return;
     const lure = activeStage.lure;
     playerGroup.getWorldPosition(stagePlayerPos);
 
     if (lure.customLure) {
-      lure.customLure(delta, time, stagePlayerPos);
+      lure.customLure(delta, time, stagePlayerPos, ctx);
       return;
     }
 
@@ -999,8 +999,13 @@
     const currentAttached = isGrabbing ? grabbedMesh : standingMesh;
     const currentlyOnColossus = Boolean(currentAttached && !currentAttached.userData.isPillar);
 
-    if (isRaisingWeapon && !currentlyOnColossus && !bossDefeated) {
-      applyColossusLure(delta, time);
+    const sightCtx = getStageContext();
+    sightCtx.stage = activeStage;
+    sightCtx.isOnColossus = currentlyOnColossus;
+    sightCtx.isLuring = Boolean(isRaisingWeapon && !currentlyOnColossus && !bossDefeated);
+
+    if (sightCtx.isLuring) {
+      applyColossusLure(delta, time, sightCtx);
       setStatus('状態：【武器を掲げて光を放っている！】巨像がこちらへおびき寄せられる！', '#b7791f');
       if (!wasRaisingWeapon) {
         setAlert('✨ 掲げた武器の光に気づき、巨像がこちらへおびき寄せられている！', '#b7791f');
@@ -1010,9 +1015,6 @@
     }
     wasRaisingWeapon = isRaisingWeapon;
 
-    const sightCtx = getStageContext();
-    sightCtx.stage = activeStage;
-    sightCtx.isOnColossus = currentlyOnColossus;
     sightSystem.update(delta, time, sightCtx);
 
     // カメラ基準の移動方向ベクトル

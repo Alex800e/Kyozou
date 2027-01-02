@@ -134,7 +134,30 @@ window.createStage10 = function (scene, mats, makePart, helpers) {
     parts,
     weakPoints,
     sight: { node: headPivot, pattern: 'smashCharge', range: 120, warnText: '🐗 猪型巨像が前足で地面を掻いた！柱ごと粉砕する一直線突進が来るぞ！' },
-    lure: { node: boarColossus, speed: 12.0, minDist: 28, radius: BOAR_RADIUS, obstacles: pillarObstacles },
+    lure: {
+      customLure(delta, time, pPos, ctx) {
+        if (aiState === 'frozen') return;
+        const dx = pPos.x - boarColossus.position.x;
+        const dz = pPos.z - boarColossus.position.z;
+        const dist = Math.hypot(dx, dz);
+        const chargeYaw = Math.atan2(dx, dz);
+        boarColossus.rotation.y = helpers.lerpAngle(boarColossus.rotation.y, chargeYaw, delta * 4.5);
+
+        // 武器の光に反応して主人公めがけて猛突進！
+        if (dist > 14) {
+          boarColossus.translateZ(delta * 26.0);
+          helpers.resolveCirclePillars(boarColossus.position, BOAR_RADIUS, pillarObstacles, 0, 2.0);
+        }
+        const phase = time * 14.0;
+        frontLeftLeg.rotation.x = Math.sin(phase) * 0.78;
+        frontRightLeg.rotation.x = Math.sin(phase + 0.35) * 0.78;
+        backLeftLeg.rotation.x = -Math.sin(phase) * 0.78;
+        backRightLeg.rotation.x = -Math.sin(phase + 0.35) * 0.78;
+        headPivot.rotation.x = 0.34;
+        bodyPivot.position.y = 7.4 + Math.abs(Math.sin(phase)) * 0.9;
+        if (ctx) ctx.setAlert('🐗 武器の光に反応した猪型巨像が主人公めがけて猛突進してくる！', '#c0392b');
+      }
+    },
 
     reset(playerGroup, camera) {
       aiState = 'patrol';

@@ -125,7 +125,7 @@ window.createStage15 = function (scene, mats, makePart, helpers) {
     group,
     parts,
     weakPoints,
-    sight: { node: headPivot, pattern: 'foxfireConfuse', range: 130, warnText: '🦊 九尾の狐が尻尾から無数の鬼火（ホーミング弾）を放つ！当たると操作反転！' },
+    sight: { node: headPivot, pattern: 'foxfireConfuse', range: 130, warnText: '🦊 九尾の狐が9本の尾から9つの鬼火（ホーミング弾）を放つ！柱の陰に隠れろ！' },
     lure: { node: foxColossus, speed: 11.0, minDist: 30, radius: FOX_RADIUS, obstacles: pillarObstacles },
 
     reset(playerGroup, camera) {

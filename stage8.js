@@ -346,20 +346,23 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
           speed = 16.0;
           ctx.setAlert('サメ型巨像は沖合を自由に泳いでいる…小さい浮島に乗ると近づいてくる！', '#1b4f72');
         } else {
-          speed = (swimMode === 'dive') ? 19.0 : 14.5;
+          // プレイヤーがサメに乗っている間は、急に方向転換せず一定の緩やかなカーブで滑らかに泳ぐ！
+          speed = (swimMode === 'dive') ? 17.5 : 13.5;
           const distFromCenter = Math.hypot(sharkColossus.position.x, sharkColossus.position.z);
-          if (distFromCenter > 155) {
-            targetYaw = Math.atan2(-sharkColossus.position.x, -sharkColossus.position.z);
+          if (distFromCenter > 175) {
+            const toCenter = Math.atan2(-sharkColossus.position.x, -sharkColossus.position.z);
+            targetYaw = helpers.lerpAngle(sharkColossus.rotation.y, toCenter, delta * 0.45);
           } else {
-            targetYaw = sharkColossus.rotation.y + delta * (swimMode === 'dive' ? 0.28 : -0.22);
+            targetYaw = sharkColossus.rotation.y + delta * 0.14;
           }
         }
 
-        // 浮島への接近・噛みつき中はターゲットの浮島を避けて方向転換しないようにする
-        if (!bitingIsland && swimMode !== 'approachIsland') {
+        // 浮島への接近・噛みつき中や、プレイヤー搭乗中は急な方向転換（回避旋回）をしない
+        if (!bitingIsland && swimMode !== 'approachIsland' && !playerOnShark) {
           targetYaw = helpers.avoidPillarsYaw(sharkColossus.position, targetYaw, SHARK_ISLAND_RADIUS, islandObstacles, 14);
         }
-        sharkColossus.rotation.y = helpers.lerpAngle(sharkColossus.rotation.y, targetYaw, delta * 2.2);
+        const turnRate = playerOnShark ? 0.85 : 2.2;
+        sharkColossus.rotation.y = helpers.lerpAngle(sharkColossus.rotation.y, targetYaw, delta * turnRate);
         sharkColossus.translateZ(delta * speed);
 
         // 浮島をすり抜けない押し戻し（深く潜っているときは下を通過できる）

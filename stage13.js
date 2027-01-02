@@ -110,6 +110,18 @@ window.createStage13 = function (scene, mats, makePart, helpers) {
   let shakeTimer = 0;
   let targetYaw = 0;
 
+  // 斧を地面に叩きつけた直線上に走る地割れエフェクト
+  const axeFissureMat = new THREE.MeshBasicMaterial({ color: 0xff5511, transparent: true, opacity: 0.9 });
+  const axeFissureMesh = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.8, 1.0), axeFissureMat);
+  axeFissureMesh.visible = false;
+  group.add(axeFissureMesh);
+
+  let fissureActive = false;
+  let fissureTimer = 0;
+  let fissureHitDone = false;
+  const fissureOrigin = new THREE.Vector3();
+  let fissureYaw = 0;
+
   return {
     id: 13,
     name: '巨像の体力（ミノタウロス型・全高 約70m）',
@@ -126,6 +138,9 @@ window.createStage13 = function (scene, mats, makePart, helpers) {
       stateTimer = 0;
       shakeTimer = 0;
       targetYaw = 0;
+      fissureActive = false;
+      fissureTimer = 0;
+      axeFissureMesh.visible = false;
       playerGroup.position.set(0, 0, 44);
       minotaur.position.set(0, 0, -56);
       minotaur.rotation.set(0, 0, 0);
@@ -214,7 +229,19 @@ window.createStage13 = function (scene, mats, makePart, helpers) {
           if (stateTimer >= 1.2) {
             aiState = 'axeSlam';
             stateTimer = 0;
-            ctx.setAlert('💥 巨大戦斧が地面に突き刺さった！斧から登るチャンス！', '#1a5c38');
+            // 斧を地面に叩きつけた直線状に地割れ衝撃波を走らせる！
+            fissureActive = true;
+            fissureTimer = 0;
+            fissureHitDone = false;
+            fissureYaw = minotaur.rotation.y;
+            const fx = Math.sin(fissureYaw);
+            const fz = Math.cos(fissureYaw);
+            fissureOrigin.set(minotaur.position.x + fx * 18, 0.85, minotaur.position.z + fz * 18);
+            axeFissureMesh.visible = true;
+            axeFissureMesh.rotation.set(0, fissureYaw, 0);
+            axeFissureMesh.scale.set(1, 1, 1);
+            axeFissureMesh.position.copy(fissureOrigin);
+            ctx.setAlert('💥 巨大戦斧を叩きつけた！直線状に地面が割れるぞ！斧から登るチャンス！', '#c0392b');
           }
         } else if (aiState === 'axeSlam') {
           // 戦斧を地面に叩きつけて3秒間静止（登る大チャンス！）
@@ -225,6 +252,42 @@ window.createStage13 = function (scene, mats, makePart, helpers) {
             stateTimer = 0;
             ctx.setAlert('', '#1a5c38');
           }
+        }
+      }
+
+      // 斧叩きつけによる直線状の地割れ攻撃の進行＆当たり判定
+      if (fissureActive) {
+        fissureTimer += delta;
+        const len = Math.min(145, fissureTimer * 130);
+        const fx = Math.sin(fissureYaw);
+        const fz = Math.cos(fissureYaw);
+        axeFissureMesh.scale.set(1, 1, Math.max(1, len));
+        axeFissureMesh.position.set(
+          fissureOrigin.x + fx * (len * 0.5),
+          0.85,
+          fissureOrigin.z + fz * (len * 0.5)
+        );
+        axeFissureMat.opacity = Math.max(0, 0.92 * (1 - Math.max(0, (fissureTimer - 1.3) / 0.7)));
+
+        const onMinotaur = Boolean(
+          (ctx.isGrabbing && ctx.grabbedMesh && ctx.grabbedMesh.userData.isMinotaurPart) ||
+          (ctx.standingMesh && ctx.standingMesh.userData.isMinotaurPart)
+        );
+        if (!fissureHitDone && !onMinotaur && ctx.playerPos && fissureTimer < 1.3) {
+          const rx = ctx.playerPos.x - fissureOrigin.x;
+          const rz = ctx.playerPos.z - fissureOrigin.z;
+          const along = rx * fx + rz * fz;
+          const perp = Math.abs(rx * fz - rz * fx);
+          if (along > -2 && along <= len && perp < 5.6 && ctx.playerPos.y < 3.8) {
+            fissureHitDone = true;
+            const flingDir = new THREE.Vector3(fx, 0.85, fz).normalize();
+            ctx.flingPlayer(flingDir, 28, '状態：【戦斧の地割れ攻撃を受けた！】斧の正面直線から横に避けろ！');
+          }
+        }
+
+        if (fissureTimer >= 2.0) {
+          fissureActive = false;
+          axeFissureMesh.visible = false;
         }
       }
 
