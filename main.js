@@ -1192,17 +1192,43 @@
     }
 
     let cameraAdjusted = false;
-    if (isOnColossus) {
-      // 添付画像と同じ「少し上から主人公を見下ろす安定した固定アングル」を維持する
-      const FIXED_COLOSSUS_PHI = 1.05; // 水平より約30度上からの見下ろし
-      if (Math.abs(camSpherical.radius - colossusDesiredRadius) > 0.08) {
-        camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, colossusDesiredRadius, Math.min(1, delta * 5.5));
-        cameraAdjusted = true;
+    if (isOnColossus && attachedMesh) {
+      // 巨像に乗っている間は、常に主人公の後ろ側＆少し上から見下ろす視点に固定する
+      const FIXED_COLOSSUS_PHI = 1.05;
+      let desiredTheta = camSpherical.theta;
+
+      if (isGrabbing && !isGrabbingTop) {
+        // 側面よじ登り中：張り付いている面の外向き法線（＝主人公の真後ろ）にカメラを固定
+        const p = attachedMesh.geometry.parameters;
+        const nx = Math.abs(playerGroup.position.x) / Math.max(0.01, p.width / 2);
+        const nz = Math.abs(playerGroup.position.z) / Math.max(0.01, p.depth / 2);
+        const outLocal = new THREE.Vector3();
+        if (nx >= nz) {
+          outLocal.set(playerGroup.position.x >= 0 ? 1 : -1, 0, 0);
+        } else {
+          outLocal.set(0, 0, playerGroup.position.z >= 0 ? 1 : -1);
+        }
+        attachedMesh.getWorldQuaternion(tmpParentQuat);
+        outLocal.applyQuaternion(tmpParentQuat);
+        outLocal.y = 0;
+        if (outLocal.lengthSq() > 0.001) {
+          desiredTheta = Math.atan2(outLocal.x, outLocal.z);
+        }
+      } else {
+        // 背中・頭などの上面に乗っている間：巨像の進行方向（前方）に向かって主人公の真後ろにカメラを固定
+        const forwardRef = (activeStage.sight && activeStage.sight.node) ? activeStage.sight.node : attachedMesh;
+        const colFwd = new THREE.Vector3();
+        forwardRef.getWorldDirection(colFwd);
+        colFwd.y = 0;
+        if (colFwd.lengthSq() > 0.001) {
+          desiredTheta = Math.atan2(-colFwd.x, -colFwd.z);
+        }
       }
-      if (Math.abs(camSpherical.phi - FIXED_COLOSSUS_PHI) > 0.01) {
-        camSpherical.phi = THREE.MathUtils.lerp(camSpherical.phi, FIXED_COLOSSUS_PHI, Math.min(1, delta * 6.0));
-        cameraAdjusted = true;
-      }
+
+      camSpherical.theta = helpers.lerpAngle(camSpherical.theta, desiredTheta, Math.min(1, delta * 5.0));
+      camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, colossusDesiredRadius, Math.min(1, delta * 5.5));
+      camSpherical.phi = THREE.MathUtils.lerp(camSpherical.phi, FIXED_COLOSSUS_PHI, Math.min(1, delta * 6.0));
+      cameraAdjusted = true;
     } else if (autoZoomTargetRadius !== null) {
       camSpherical.radius = THREE.MathUtils.lerp(camSpherical.radius, autoZoomTargetRadius, Math.min(1, delta * 4.5));
       if (Math.abs(camSpherical.radius - autoZoomTargetRadius) < 0.15) {
