@@ -5,7 +5,7 @@
   const bossHpBar = document.getElementById('boss-hp-bar');
   const bossAlertEl = document.getElementById('boss-alert');
   const stageButtons = {};
-  for (let i = 1; i <= 11; i++) {
+  for (let i = 1; i <= 16; i++) {
     stageButtons[i] = document.getElementById(`btn-stage-${i}`);
   }
 
@@ -57,7 +57,17 @@
     boarFur: new THREE.MeshStandardMaterial({ color: 0x4a3b31, roughness: 0.95 }),
     tusk: new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.5 }),
     elephantSkin: new THREE.MeshStandardMaterial({ color: 0x6c6a66, roughness: 0.88 }),
+    wormSkin: new THREE.MeshStandardMaterial({ color: 0xa96f66, roughness: 0.65 }),
+    wormBand: new THREE.MeshStandardMaterial({ color: 0xc99c8e, roughness: 0.6 }),
+    minotaurFur: new THREE.MeshStandardMaterial({ color: 0x4b3326, roughness: 0.92 }),
+    cerberusFur: new THREE.MeshStandardMaterial({ color: 0x262328, roughness: 0.95 }),
+    foxFur: new THREE.MeshStandardMaterial({ color: 0xe6d7b8, roughness: 0.85 }),
+    foxTip: new THREE.MeshStandardMaterial({ color: 0xb83b2b, roughness: 0.8 }),
+    dragonScale: new THREE.MeshStandardMaterial({ color: 0x232d2b, roughness: 0.72, metalness: 0.2 }),
+    dragonWing: new THREE.MeshStandardMaterial({ color: 0x3b2630, roughness: 0.85 }),
+    obsidianGround: new THREE.MeshStandardMaterial({ color: 0x3a373d, roughness: 0.92 }),
     eye: new THREE.MeshBasicMaterial({ color: 0xffaa22 }),
+    redEye: new THREE.MeshBasicMaterial({ color: 0xff3322 }),
     weakPoint: new THREE.MeshBasicMaterial({ color: 0x00ffff }),
     ground: new THREE.MeshStandardMaterial({ color: 0x9c9484, roughness: 0.9 }),
     canyonGround: new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 0.92 }),
@@ -216,7 +226,12 @@
     8: window.createStage8(scene, mats, makePart, helpers),
     9: window.createStage9(scene, mats, makePart, helpers),
     10: window.createStage10(scene, mats, makePart, helpers),
-    11: window.createStage11(scene, mats, makePart, helpers)
+    11: window.createStage11(scene, mats, makePart, helpers),
+    12: window.createStage12(scene, mats, makePart, helpers),
+    13: window.createStage13(scene, mats, makePart, helpers),
+    14: window.createStage14(scene, mats, makePart, helpers),
+    15: window.createStage15(scene, mats, makePart, helpers),
+    16: window.createStage16(scene, mats, makePart, helpers)
   };
   const TOTAL_STAGES = Object.keys(stages).length;
   let activeStage = stages[1];
@@ -670,6 +685,8 @@
         p.height / 2,
         THREE.MathUtils.clamp(playerGroup.position.z, -p.depth / 2, p.depth / 2)
       );
+      // 巨像の横回転や宙返りと一緒に回転するようローカル回転をリセット
+      playerGroup.rotation.set(0, 0, 0);
       playerMesh.material = playerGrabMat;
       velocity.set(0, 0, 0);
       setStatus('状態：【天辺にしがみつき中！】離さず耐えろ（□/Fで刺す）', '#d9381e');
@@ -718,6 +735,7 @@
         setStatus('状態：【しがみつき中！】スティック/WASDでよじ登り（□/Fで刺す）', '#d9381e');
       }
 
+      playerGroup.rotation.set(0, 0, 0);
       playerMesh.material = playerGrabMat;
       isGrabbing = true;
       grabbedMesh = closestMesh;
@@ -911,7 +929,8 @@
         playerGroup.position.x = THREE.MathUtils.clamp(playerGroup.position.x + tmpMoveWorld.x / sc.x, -hw, hw);
         playerGroup.position.z = THREE.MathUtils.clamp(playerGroup.position.z + tmpMoveWorld.z / sc.z, -hd, hd);
         playerGroup.position.y = hh;
-        playerGroup.quaternion.copy(tmpInvParentQuat);
+        // 横回転・宙返り時は親メッシュと一緒に回転するようローカル回転を維持する
+        playerGroup.rotation.set(0, 0, 0);
         resolveColossusCollisions(grabbedMesh, false);
       } else {
         const climbSpeed = (isShaking ? 2.8 : 7.5) * delta;

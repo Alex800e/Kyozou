@@ -342,6 +342,16 @@ window.createStage8 = function (scene, mats, makePart, helpers) {
         sharkRollPivot.rotation.z = THREE.MathUtils.lerp(sharkRollPivot.rotation.z, Math.sin(time * 1.8) * 0.08, delta * 3);
         tailPivot.rotation.y = Math.sin(time * (swimMode === 'dive' ? 7.0 : 5.0)) * 0.36;
         jawPivot.rotation.x = (swimMode !== 'dive') ? 0.14 : 0.05;
+
+        // 海中に入っているときに掴んでいない（立っているだけ）なら水圧で後方へ押し流される！
+        // 海上に出ている間（playerPos.y >= -0.4）は掴まなくても自由に歩ける
+        if (ctx.standingMesh && ctx.standingMesh.userData.isSharkPart && !ctx.isGrabbing) {
+          if (playerPos.y < -0.4) {
+            const backDir = new THREE.Vector3(-Math.sin(sharkColossus.rotation.y), 0.45, -Math.cos(sharkColossus.rotation.y)).normalize();
+            ctx.flingPlayer(backDir, 18, '状態：【水圧に押し流された！】海中ではR1/R2(Shift)で掴んで耐えろ！');
+            ctx.setAlert('🌊 海中の水圧に押された！潜っている間は掴んでいないと流される！', '#1b4f72');
+          }
+        }
       }
 
       sharkWake.position.x = sharkColossus.position.x;
